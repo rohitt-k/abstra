@@ -1,0 +1,133 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-10-03 10:42:58.648991",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "project",
+  "po_items",
+  "skip_available_sub_assembly_item",
+  "combine_sub_items",
+  "sub_assembly_warehouse",
+  "get_sub_assembly_items",
+  "sub_assembly_items",
+  "add_nesting_details",
+  "nesting_item_details",
+  "section_break_ntiv",
+  "nesting_number",
+  "total_weight_of_the_sheet",
+  "column_break_mqqs",
+  "sheet_size"
+ ],
+ "fields": [
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "label": "Project",
+   "options": "Project"
+  },
+  {
+   "fieldname": "get_sub_assembly_items",
+   "fieldtype": "Button",
+   "label": "Get Sub Assembly Items"
+  },
+  {
+   "fieldname": "po_items",
+   "fieldtype": "Table",
+   "label": "Item",
+   "options": "Project Master Item"
+  },
+  {
+   "fieldname": "sub_assembly_warehouse",
+   "fieldtype": "Link",
+   "label": "Sub Assembly Warehouse",
+   "options": "Warehouse"
+  },
+  {
+   "default": "0",
+   "fieldname": "skip_available_sub_assembly_item",
+   "fieldtype": "Check",
+   "label": " Skip Available Sub Assembly Items"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "sub_assembly_items",
+   "fieldtype": "Table",
+   "label": "Sub Assembly Items",
+   "options": "Project Master Sub Assembly Item"
+  },
+  {
+   "default": "0",
+   "fieldname": "combine_sub_items",
+   "fieldtype": "Check",
+   "label": " Consolidate Sub Assembly Items"
+  },
+  {
+   "fieldname": "nesting_item_details",
+   "fieldtype": "Table",
+   "label": "Nesting Item Details",
+   "options": "Project Master Nesting Item Details"
+  },
+  {
+   "fieldname": "section_break_ntiv",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "nesting_number",
+   "fieldtype": "Data",
+   "label": "Nesting Number"
+  },
+  {
+   "fieldname": "total_weight_of_the_sheet",
+   "fieldtype": "Float",
+   "label": "Total Weight of the sheet"
+  },
+  {
+   "fieldname": "column_break_mqqs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sheet_size",
+   "fieldtype": "Float",
+   "label": "Sheet Size"
+  },
+  {
+   "fieldname": "add_nesting_details",
+   "fieldtype": "Button",
+   "label": "Add Nesting Details"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-10-07 10:44:33.582695",
+ "modified_by": "abdul.shaikh@esoftech.com",
+ "module": "Abstra",
+ "name": "Project Master",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
