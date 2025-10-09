@@ -1,0 +1,99 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-10-07 18:45:45.774363",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "nesting_no",
+  "sheet_name",
+  "nesting_qty",
+  "sheet_weight",
+  "sub_assembly_weight",
+  "scrap_weight",
+  "net_sheet_weight",
+  "net_sub_assembly_weight",
+  "net_scrap_weight",
+  "scrap_percentage",
+  "utilization_percentage"
+ ],
+ "fields": [
+  {
+   "fieldname": "nesting_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nesting No"
+  },
+  {
+   "fieldname": "sheet_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Sheet Name"
+  },
+  {
+   "fieldname": "nesting_qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Nesting Qty"
+  },
+  {
+   "fieldname": "sheet_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Sheet Weight"
+  },
+  {
+   "fieldname": "sub_assembly_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Sub Assembly Weight"
+  },
+  {
+   "fieldname": "scrap_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Scrap Weight"
+  },
+  {
+   "fieldname": "net_sheet_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Net Sheet Weight"
+  },
+  {
+   "fieldname": "net_sub_assembly_weight",
+   "fieldtype": "Float",
+   "label": "Net Sub Assembly Weight"
+  },
+  {
+   "fieldname": "net_scrap_weight",
+   "fieldtype": "Float",
+   "label": "Net Scrap Weight"
+  },
+  {
+   "fieldname": "scrap_percentage",
+   "fieldtype": "Float",
+   "label": "Scrap Percentage"
+  },
+  {
+   "fieldname": "utilization_percentage",
+   "fieldtype": "Percent",
+   "label": "Utilization Percentage"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2025-10-08 10:58:02.173428",
+ "modified_by": "Administrator",
+ "module": "Abstra",
+ "name": "Project Master Nesting Header",
+ "owner": "abdul.shaikh@esoftech.com",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

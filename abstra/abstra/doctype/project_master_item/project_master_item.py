@@ -5,5 +5,5 @@
 from frappe.model.document import Document
 
 
-class ProjectSalesorder(Document):
+class ProjectMasterItem(Document):
 	pass

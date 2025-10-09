@@ -1075,6 +1075,81 @@ class ProjectMaster(Document):
 		all_work_orders_completed = all(s == "Completed" for s in wo_status)
 		return all_work_orders_completed
 
+	@frappe.whitelist()
+	def get_nesting_details_item(self):
+		self.nesting_item_details = []
+
+		for item in self.sub_assembly_items:
+			if not item.bom_no:
+				frappe.throw(f"Row #{item.idx}: Please select BOM No in Sub Assembly Items")
+
+			bom_item_name = frappe.db.get_value("BOM", item.bom_no, "bom_creator_item")
+			if bom_item_name:
+				custom_weight, qty = frappe.db.get_value("BOM Creator Item", bom_item_name ,("custom_blwt","qty"))
+
+			self.append("nesting_item_details", {
+				"item_code": item.production_item,
+				"pending_qty": item.qty,
+				"weight": custom_weight / qty if custom_weight and qty else 0,
+			})
+
+	@frappe.whitelist()
+	def add_nesting_items(self):
+
+		total_weight = 0
+		items_to_add = []
+
+		for row in self.nesting_item_details:
+			if row.net_qty is None or row.net_qty <= 0:
+				continue
+			if row.weight is None:
+				row.weight = 0
+			if row.net_qty and row.net_qty > 0:
+				if row.weight:
+					total_weight += row.weight
+				items_to_add.append(row)
+
+		new_header = self.append("nesting_header", {
+			"nesting_no": self.nesting_no,
+			"sheet_name": self.sheet_name,
+			"nesting_qty": self.nesting_qty,
+			"sheet_weight": self.sheet_weight,
+			"sub_assembly_weight": total_weight,
+		})
+
+		new_header.scrap_weight = (new_header.sheet_weight or 0) - (total_weight or 0)
+		new_header.net_sheet_weight = (new_header.nesting_qty or 0) * (new_header.sheet_weight or 0)
+		new_header.net_sub_assembly_weight = (new_header.nesting_qty or 0) * (total_weight or 0)
+		new_header.net_scrap_weight = (new_header.nesting_qty or 0) * (new_header.scrap_weight or 0)
+
+		if new_header.sheet_weight:
+			new_header.scrap_percentage = (new_header.scrap_weight / new_header.sheet_weight) * 100
+			new_header.utilization_percentage = 100 - new_header.scrap_percentage
+
+		for item in items_to_add:
+			new_item = self.append("nesting_items", {
+				"item": item.item_code,
+				"qty": item.qty,
+				"net_qty": item.net_qty,
+				"weight": item.weight,
+				"sheet_name": new_header.sheet_name,
+				"nesting_no": new_header.nesting_no,
+				"nesting_parent_ref": item.name,
+				"nesting_header_ref": new_header.name,
+			})
+
+			for parent in self.nesting_item_details:
+				if parent.name == new_item.nesting_parent_ref:
+					parent.pending_qty = (parent.pending_qty or 0) - (new_item.net_qty or 0)
+					parent.qty = 0
+					parent.net_qty = 0
+					break
+
+		self.nesting_no = None
+		self.sheet_name = None
+		self.nesting_qty = 0
+		self.sheet_weight = 0
+		self.net_weight = 0
 
 @frappe.whitelist()
 def download_raw_materials(doc, warehouses=None):

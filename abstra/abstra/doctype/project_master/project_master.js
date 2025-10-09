@@ -1,6 +1,41 @@
 // Copyright (c) 2017, Frappe Technologies Pvt. Ltd. and contributors
 // For license information, please see license.txt
 
+
+frappe.ui.form.on("Project Master Nesting Item Details", {
+	qty: function (frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		if (row.qty) {
+			const net_qty = row.qty * frm.doc.nesting_qty
+			if (net_qty > row.pending_qty) {
+				frappe.msgprint(__("Net Qty cannot be greater than Pending Qty"));
+				frappe.model.set_value(cdt, cdn, "qty", 0);
+				frappe.model.set_value(cdt, cdn, "net_qty", 0);
+			}
+			frappe.model.set_value(cdt, cdn, "net_qty", row.qty * frm.doc.nesting_qty)
+		}
+	},
+	weight: function (frm, cdt, cdn) {
+		update_nesting_item_net_weight(frm, cdt, cdn);
+	},
+	net_qty: function (frm, cdt, cdn) {
+		update_nesting_item_net_weight(frm, cdt, cdn);
+	}
+});
+
+function update_nesting_net_weight(frm) {
+	const net_weight = (frm.doc.nesting_qty || 0) * (frm.doc.sheet_weight || 0);
+	frm.set_value("net_weight", net_weight);
+}
+
+function update_nesting_item_net_weight(frm, cdt, cdn) {
+	const row = locals[cdt][cdn];
+	if (row.weight) {
+		const net_weight = row.weight * row.net_qty;
+		frappe.model.set_value(cdt, cdn, "net_weight", net_weight);
+	}
+}
+
 frappe.ui.form.on("Project Master", {
 	before_save(frm) {
 		// preserve temporary names on production plan item to re-link sub-assembly items
@@ -8,55 +43,110 @@ frappe.ui.form.on("Project Master", {
 			item.temporary_name = item.name;
 		});
 	},
+	add_nesting_items: function (frm) {
+		if (!(frm.doc.net_weight && frm.doc.nesting_no && frm.doc.sheet_name && frm.doc.nesting_qty && frm.doc.sheet_weight)) {
+			frappe.msgprint(__("Please fill all the Nesting Details"));
+			return;
+		}
 
-	setup(frm) {
-		frm.trigger("setup_queries");
-
-		frm.custom_make_buttons = {
-			"Work Order": "Work Order / Subcontract PO",
-			"Material Request": "Material Request",
-		};
-	},
-	add_nesting_details: function (frm) {
-		frm.clear_table("nesting_item_details");
-
-		frm.doc.sub_assembly_items.forEach((item) => {
-			const new_row = frm.add_child("nesting_item_details");
-
-			new_row.item_code = item.production_item;
-			new_row.pending_qty = item.qty;
+		frm.dirty();
+		frappe.call({
+			method: "add_nesting_items",
+			freeze: true,
+			doc: frm.doc,
+			callback: function () {
+				refresh_field("net_weight");
+				refresh_field("nesting_no");
+				refresh_field("sheet_name");
+				refresh_field("nesting_qty");
+				refresh_field("sheet_weight");
+				refresh_field("nesting_item_details");
+				refresh_field("nesting_header");
+				refresh_field("nesting_items");
+			},
 		});
+		// let total_weight = 0;
+		// let items_to_add = [];
 
-		// Refresh the child table on the form to display the new rows
-		frm.refresh_field("nesting_item_details");
+		// frm.doc.nesting_item_details.forEach(function (row) {
+		// 	if (row.net_qty > 0) {
+		// 		if (row.weight) {
+		// 			total_weight += row.weight;
+		// 		}
+
+		// 		items_to_add.push(row);
+		// 	}
+		// });
+
+		// const new_header_row = frm.add_child("nesting_header");
+
+		// new_header_row.nesting_no = frm.doc.nesting_no;
+		// new_header_row.sheet_name = frm.doc.sheet_name;
+		// new_header_row.nesting_qty = frm.doc.nesting_qty;
+		// new_header_row.sheet_weight = frm.doc.sheet_weight;
+		// new_header_row.sub_assembly_weight = total_weight;
+		// new_header_row.scrap_weight = new_header_row.sheet_weight - total_weight;
+
+		// new_header_row.net_sheet_weight = new_header_row.nesting_qty * new_header_row.sheet_weight;
+		// new_header_row.net_sub_assembly_weight = new_header_row.nesting_qty * total_weight;
+		// new_header_row.net_scrap_weight = new_header_row.nesting_qty * new_header_row.scrap_weight;
+
+		// new_header_row.scrap_percentage = (new_header_row.scrap_weight / new_header_row.sheet_weight) * 100;
+		// new_header_row.utilization_percentage = 100 - new_header_row.scrap_percentage;
+
+		// items_to_add.forEach(function (item) {
+		// 	const new_item_row = frm.add_child("nesting_items");
+
+		// 	new_item_row.item = item.item_code;
+		// 	new_item_row.qty = item.qty;
+		// 	new_item_row.net_qty = item.net_qty;
+		// 	new_item_row.weight = item.weight;
+
+		// 	new_item_row.sheet_name = new_header_row.sheet_name;
+		// 	new_item_row.nesting_no = new_header_row.nesting_no;
+		// 	new_item_row.nesting_parent_ref = item.name;
+		// 	new_item_row.nesting_header_ref = new_header_row.name;
+		// 	// new_item_row.parent_nesting_no = frm.doc.nesting_no;
+		// });
+
+		// // 4. Refresh the affected child tables on the form
+		// frm.refresh_field("nesting_header");
+		// frm.refresh_field("nesting_items");
+	},	// setup(frm) {
+	// 	frm.trigger("setup_queries");
+
+	// 	frm.custom_make_buttons = {
+	// 		"Work Order": "Work Order / Subcontract PO",
+	// 		"Material Request": "Material Request",
+	// 	};
+	// },
+	add_nesting_details: function (frm) {
+		frm.dirty();
+
+		frappe.call({
+			method: "get_nesting_details_item",
+			freeze: true,
+			doc: frm.doc,
+			callback: function () {
+				refresh_field("nesting_item_details");
+			},
+		});
+	},
+	nesting_qty: function (frm) {
+		update_nesting_net_weight(frm);
+	},
+	sheet_weight: function (frm) {
+		update_nesting_net_weight(frm);
 	},
 
 	setup_queries(frm) {
-		// frm.set_query("sales_order", "sales_orders", () => {
-		// 	return {
-		// 		query: "erpnext.manufacturing.doctype.production_plan.production_plan.sales_order_query",
-		// 		filters: {
-		// 			company: frm.doc.company,
-		// 		},
-		// 	};
-		// });
-
-		// frm.set_query("for_warehouse", function (doc) {
-		// 	return {
-		// 		filters: {
-		// 			company: doc.company,
-		// 			is_group: 0,
-		// 		},
-		// 	};
-		// });
-
-		// frm.set_query("sub_assembly_warehouse", function (doc) {
-		// 	return {
-		// 		filters: {
-		// 			company: doc.company,
-		// 		},
-		// 	};
-		// });
+		frm.set_query("sub_assembly_warehouse", function (doc) {
+			return {
+				filters: {
+					company: doc.company,
+				},
+			};
+		});
 
 		// frm.set_query("material_request", "material_requests", function () {
 		// 	return {
@@ -105,119 +195,118 @@ frappe.ui.form.on("Project Master", {
 	},
 
 	refresh(frm) {
-		console.log(frm);
 
-		if (frm.doc.docstatus === 1) {
-			frm.trigger("show_progress");
+		// if (frm.doc.docstatus === 1) {
+		// 	frm.trigger("show_progress");
 
-			frm.add_custom_button(
-				__("Production Plan Summary"),
-				() => {
-					frappe.set_route("query-report", "Production Plan Summary", {
-						production_plan: frm.doc.name,
-					});
-				},
-				__("View")
-			);
+		// 	frm.add_custom_button(
+		// 		__("Production Plan Summary"),
+		// 		() => {
+		// 			frappe.set_route("query-report", "Production Plan Summary", {
+		// 				production_plan: frm.doc.name,
+		// 			});
+		// 		},
+		// 		__("View")
+		// 	);
 
-			if (frm.doc.status !== "Completed") {
-				if (frm.doc.status === "Closed") {
-					frm.add_custom_button(
-						__("Re-open"),
-						function () {
-							frm.events.close_open_production_plan(frm, false);
-						},
-						__("Status")
-					);
-				} else {
-					frm.add_custom_button(
-						__("Close"),
-						function () {
-							frm.events.close_open_production_plan(frm, true);
-						},
-						__("Status")
-					);
-				}
+		// if (frm.doc.status !== "Completed") {
+		// 	if (frm.doc.status === "Closed") {
+		// 		frm.add_custom_button(
+		// 			__("Re-open"),
+		// 			function () {
+		// 				frm.events.close_open_production_plan(frm, false);
+		// 			},
+		// 			__("Status")
+		// 		);
+		// 	} else {
+		// 		frm.add_custom_button(
+		// 			__("Close"),
+		// 			function () {
+		// 				frm.events.close_open_production_plan(frm, true);
+		// 			},
+		// 			__("Status")
+		// 		);
+		// 	}
 
-				let items = frm.events.get_items_for_work_order(frm);
+		// 	let items = frm.events.get_items_for_work_order(frm);
 
-				if (items?.length && frm.doc.status !== "Closed") {
-					frm.add_custom_button(
-						__("Work Order / Subcontract PO"),
-						() => {
-							frm.trigger("make_work_order");
-						},
-						__("Create")
-					);
-				}
+		// 	if (items?.length && frm.doc.status !== "Closed") {
+		// 		frm.add_custom_button(
+		// 			__("Work Order / Subcontract PO"),
+		// 			() => {
+		// 				frm.trigger("make_work_order");
+		// 			},
+		// 			__("Create")
+		// 		);
+		// 	}
 
-				if (
-					frm.doc.mr_items &&
-					frm.doc.mr_items.length &&
-					!["Material Requested", "Closed"].includes(frm.doc.status)
-				) {
-					frm.add_custom_button(
-						__("Material Request"),
-						() => {
-							frm.trigger("make_material_request");
-						},
-						__("Create")
-					);
-				}
-			}
-		}
+		// 	if (
+		// 		frm.doc.mr_items &&
+		// 		frm.doc.mr_items.length &&
+		// 		!["Material Requested", "Closed"].includes(frm.doc.status)
+		// 	) {
+		// 		frm.add_custom_button(
+		// 			__("Material Request"),
+		// 			() => {
+		// 				frm.trigger("make_material_request");
+		// 			},
+		// 			__("Create")
+		// 		);
+		// 	}
+		// }
+		// }
 
-		if (frm.doc.status !== "Closed") {
-			frm.page.set_inner_btn_group_as_primary(__("Create"));
-		}
-		frm.trigger("material_requirement");
+		// if (frm.doc.status !== "Closed") {
+		// 	frm.page.set_inner_btn_group_as_primary(__("Create"));
+		// }
+		// frm.trigger("material_requirement");
 
-		const projected_qty_formula = ` <table class="table table-bordered" style="background-color: var(--scrollbar-track-color);">
-			<tr><td style="padding-left:25px">
-				<div>
-				<h3 style="text-decoration: underline;">
-					<a href = "https://erpnext.com/docs/user/manual/en/stock/projected-quantity">
-						${__("Projected Quantity Formula")}
-					</a>
-				</h3>
-					<div>
-						<h3 style="font-size: 13px">
-							(Actual Qty + Planned Qty + Requested Qty + Ordered Qty) - (Reserved Qty + Reserved for Production + Reserved for Subcontract)
-						</h3>
-					</div>
-					<br>
-					<div>
-						<ul>
-							<li>
-								${__("Actual Qty: Quantity available in the warehouse.")}
-							</li>
-							<li>
-								${__(
-									"Planned Qty: Quantity, for which, Work Order has been raised, but is pending to be manufactured."
-								)}
-							</li>
-							<li>
-								${__("Requested Qty: Quantity requested for purchase, but not ordered.")}
-							</li>
-							<li>
-								${__("Ordered Qty: Quantity ordered for purchase, but not received.")}
-							</li>
-							<li>
-								${__("Reserved Qty: Quantity ordered for sale, but not delivered.")}
-							</li>
-							<li>
-								${__("Reserved Qty for Production: Raw materials quantity to make manufacturing items.")}
-							</li>
-							<li>
-								${__("Reserved Qty for Subcontract: Raw materials quantity to make subcontracted items.")}
-							</li>
-						</ul>
-					</div>
-				</div>
-			</td></tr>
-		</table>`;
+		// const projected_qty_formula = ` <table class="table table-bordered" style="background-color: var(--scrollbar-track-color);">
+		// 	<tr><td style="padding-left:25px">
+		// 		<div>
+		// 		<h3 style="text-decoration: underline;">
+		// 			<a href = "https://erpnext.com/docs/user/manual/en/stock/projected-quantity">
+		// 				${__("Projected Quantity Formula")}
+		// 			</a>
+		// 		</h3>
+		// 			<div>
+		// 				<h3 style="font-size: 13px">
+		// 					(Actual Qty + Planned Qty + Requested Qty + Ordered Qty) - (Reserved Qty + Reserved for Production + Reserved for Subcontract)
+		// 				</h3>
+		// 			</div>
+		// 			<br>
+		// 			<div>
+		// 				<ul>
+		// 					<li>
+		// 						${__("Actual Qty: Quantity available in the warehouse.")}
+		// 					</li>
+		// 					<li>
+		// 						${__(
+		// 	"Planned Qty: Quantity, for which, Work Order has been raised, but is pending to be manufactured."
+		// )}
+		// 					</li>
+		// 					<li>
+		// 						${__("Requested Qty: Quantity requested for purchase, but not ordered.")}
+		// 					</li>
+		// 					<li>
+		// 						${__("Ordered Qty: Quantity ordered for purchase, but not received.")}
+		// 					</li>
+		// 					<li>
+		// 						${__("Reserved Qty: Quantity ordered for sale, but not delivered.")}
+		// 					</li>
+		// 					<li>
+		// 						${__("Reserved Qty for Production: Raw materials quantity to make manufacturing items.")}
+		// 					</li>
+		// 					<li>
+		// 						${__("Reserved Qty for Subcontract: Raw materials quantity to make subcontracted items.")}
+		// 					</li>
+		// 				</ul>
+		// 			</div>
+		// 		</div>
+		// 	</td></tr>
+		// </table>`;
 
-		set_field_options("projected_qty_formula", projected_qty_formula);
+		// set_field_options("projected_qty_formula", projected_qty_formula);
 	},
 
 	get_items_for_work_order(frm) {
@@ -238,40 +327,40 @@ frappe.ui.form.on("Project Master", {
 		return has_items;
 	},
 
-	close_open_production_plan(frm, close = false) {
-		frappe.call({
-			method: "set_status",
-			freeze: true,
-			doc: frm.doc,
-			args: { close: close, update_bin: true },
-			callback: function () {
-				frm.reload_doc();
-			},
-		});
-	},
+	// close_open_production_plan(frm, close = false) {
+	// 	frappe.call({
+	// 		method: "set_status",
+	// 		freeze: true,
+	// 		doc: frm.doc,
+	// 		args: { close: close, update_bin: true },
+	// 		callback: function () {
+	// 			frm.reload_doc();
+	// 		},
+	// 	});
+	// },
 
-	make_work_order(frm) {
-		frappe.call({
-			method: "make_work_order",
-			freeze: true,
-			doc: frm.doc,
-			callback: function () {
-				frm.reload_doc();
-			},
-		});
-	},
+	// make_work_order(frm) {
+	// 	frappe.call({
+	// 		method: "make_work_order",
+	// 		freeze: true,
+	// 		doc: frm.doc,
+	// 		callback: function () {
+	// 			frm.reload_doc();
+	// 		},
+	// 	});
+	// },
 
-	make_material_request(frm) {
-		frappe.confirm(
-			__("Do you want to submit the material request"),
-			function () {
-				frm.events.create_material_request(frm, 1);
-			},
-			function () {
-				frm.events.create_material_request(frm, 0);
-			}
-		);
-	},
+	// make_material_request(frm) {
+	// 	frappe.confirm(
+	// 		__("Do you want to submit the material request"),
+	// 		function () {
+	// 			frm.events.create_material_request(frm, 1);
+	// 		},
+	// 		function () {
+	// 			frm.events.create_material_request(frm, 0);
+	// 		}
+	// 	);
+	// },
 
 	create_material_request(frm, submit) {
 		frm.doc.submit_material_request = submit;
@@ -358,132 +447,132 @@ frappe.ui.form.on("Project Master", {
 		frm.toggle_reqd("for_warehouse", true);
 	},
 
-	get_items_for_mr(frm) {
-		if (!frm.doc.for_warehouse) {
-			frm.trigger("toggle_for_warehouse");
-			frappe.throw(__("Select the Warehouse"));
-		}
+	// get_items_for_mr(frm) {
+	// 	if (!frm.doc.for_warehouse) {
+	// 		frm.trigger("toggle_for_warehouse");
+	// 		frappe.throw(__("Select the Warehouse"));
+	// 	}
 
-		frm.events.get_items_for_material_requests(frm, [
-			{
-				warehouse: frm.doc.for_warehouse,
-			},
-		]);
-	},
+	// 	frm.events.get_items_for_material_requests(frm, [
+	// 		{
+	// 			warehouse: frm.doc.for_warehouse,
+	// 		},
+	// 	]);
+	// },
 
-	transfer_materials(frm) {
-		if (!frm.doc.for_warehouse) {
-			frm.trigger("toggle_for_warehouse");
-			frappe.throw(__("Select the Warehouse"));
-		}
+	// transfer_materials(frm) {
+	// 	if (!frm.doc.for_warehouse) {
+	// 		frm.trigger("toggle_for_warehouse");
+	// 		frappe.throw(__("Select the Warehouse"));
+	// 	}
 
-		frm.set_value("consider_minimum_order_qty", 0);
+	// 	frm.set_value("consider_minimum_order_qty", 0);
 
-		if (frm.doc.ignore_existing_ordered_qty) {
-			frm.events.get_items_for_material_requests(frm);
-		} else {
-			const title = __("Transfer Materials For Warehouse {0}", [frm.doc.for_warehouse]);
-			var dialog = new frappe.ui.Dialog({
-				title: title,
-				fields: [
-					{
-						label: __("Transfer From Warehouses"),
-						fieldtype: "Table MultiSelect",
-						fieldname: "warehouses",
-						options: "Production Plan Material Request Warehouse",
-						get_query: function () {
-							return {
-								filters: {
-									company: frm.doc.company,
-								},
-							};
-						},
-					},
-					{
-						label: __("For Warehouse"),
-						fieldtype: "Link",
-						fieldname: "target_warehouse",
-						read_only: true,
-						default: frm.doc.for_warehouse,
-					},
-				],
-			});
+	// 	if (frm.doc.ignore_existing_ordered_qty) {
+	// 		frm.events.get_items_for_material_requests(frm);
+	// 	} else {
+	// 		const title = __("Transfer Materials For Warehouse {0}", [frm.doc.for_warehouse]);
+	// 		var dialog = new frappe.ui.Dialog({
+	// 			title: title,
+	// 			fields: [
+	// 				{
+	// 					label: __("Transfer From Warehouses"),
+	// 					fieldtype: "Table MultiSelect",
+	// 					fieldname: "warehouses",
+	// 					options: "Production Plan Material Request Warehouse",
+	// 					get_query: function () {
+	// 						return {
+	// 							filters: {
+	// 								company: frm.doc.company,
+	// 							},
+	// 						};
+	// 					},
+	// 				},
+	// 				{
+	// 					label: __("For Warehouse"),
+	// 					fieldtype: "Link",
+	// 					fieldname: "target_warehouse",
+	// 					read_only: true,
+	// 					default: frm.doc.for_warehouse,
+	// 				},
+	// 			],
+	// 		});
 
-			dialog.show();
+	// 		dialog.show();
 
-			dialog.set_primary_action(__("Get Items"), () => {
-				let warehouses = dialog.get_values().warehouses;
-				frm.events.get_items_for_material_requests(frm, warehouses);
-				dialog.hide();
-			});
-		}
-	},
+	// 		dialog.set_primary_action(__("Get Items"), () => {
+	// 			let warehouses = dialog.get_values().warehouses;
+	// 			frm.events.get_items_for_material_requests(frm, warehouses);
+	// 			dialog.hide();
+	// 		});
+	// 	}
+	// },
 
-	get_items_for_material_requests(frm, warehouses) {
-		frappe.call({
-			method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_items_for_material_requests",
-			freeze: true,
-			args: {
-				doc: frm.doc,
-				warehouses: warehouses || [],
-			},
-			callback: function (r) {
-				if (r.message) {
-					frm.set_value("mr_items", []);
-					r.message.forEach((row) => {
-						let d = frm.add_child("mr_items");
-						for (let field in row) {
-							if (field !== "name") {
-								d[field] = row[field];
-							}
-						}
-					});
-				}
-				refresh_field("mr_items");
-			},
-		});
-	},
+	// get_items_for_material_requests(frm, warehouses) {
+	// 	frappe.call({
+	// 		method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_items_for_material_requests",
+	// 		freeze: true,
+	// 		args: {
+	// 			doc: frm.doc,
+	// 			warehouses: warehouses || [],
+	// 		},
+	// 		callback: function (r) {
+	// 			if (r.message) {
+	// 				frm.set_value("mr_items", []);
+	// 				r.message.forEach((row) => {
+	// 					let d = frm.add_child("mr_items");
+	// 					for (let field in row) {
+	// 						if (field !== "name") {
+	// 							d[field] = row[field];
+	// 						}
+	// 					}
+	// 				});
+	// 			}
+	// 			refresh_field("mr_items");
+	// 		},
+	// 	});
+	// },
 
-	download_materials_required(frm) {
-		const warehouses_data = [];
+	// download_materials_required(frm) {
+	// 	const warehouses_data = [];
 
-		if (frm.doc.for_warehouse) {
-			warehouses_data.push({ warehouse: frm.doc.for_warehouse });
-		}
+	// 	if (frm.doc.for_warehouse) {
+	// 		warehouses_data.push({ warehouse: frm.doc.for_warehouse });
+	// 	}
 
-		const fields = [
-			{
-				fieldname: "warehouses",
-				fieldtype: "Table MultiSelect",
-				label: __("Warehouses"),
-				default: warehouses_data,
-				options: "Production Plan Material Request Warehouse",
-				reqd: 1,
-				get_query: function () {
-					return {
-						filters: {
-							company: frm.doc.company,
-						},
-					};
-				},
-			},
-		];
+	// 	const fields = [
+	// 		{
+	// 			fieldname: "warehouses",
+	// 			fieldtype: "Table MultiSelect",
+	// 			label: __("Warehouses"),
+	// 			default: warehouses_data,
+	// 			options: "Production Plan Material Request Warehouse",
+	// 			reqd: 1,
+	// 			get_query: function () {
+	// 				return {
+	// 					filters: {
+	// 						company: frm.doc.company,
+	// 					},
+	// 				};
+	// 			},
+	// 		},
+	// 	];
 
-		frappe.prompt(
-			fields,
-			(row) => {
-				let get_template_url =
-					"erpnext.manufacturing.doctype.production_plan.production_plan.download_raw_materials";
-				open_url_post(frappe.request.url, {
-					cmd: get_template_url,
-					doc: frm.doc,
-					warehouses: row.warehouses,
-				});
-			},
-			__("Select Warehouses to get Stock for Materials Planning"),
-			__("Get Stock")
-		);
-	},
+	// 	frappe.prompt(
+	// 		fields,
+	// 		(row) => {
+	// 			let get_template_url =
+	// 				"erpnext.manufacturing.doctype.production_plan.production_plan.download_raw_materials";
+	// 			open_url_post(frappe.request.url, {
+	// 				cmd: get_template_url,
+	// 				doc: frm.doc,
+	// 				warehouses: row.warehouses,
+	// 			});
+	// 		},
+	// 		__("Select Warehouses to get Stock for Materials Planning"),
+	// 		__("Get Stock")
+	// 	);
+	// },
 
 	show_progress(frm) {
 		var bars = [];
@@ -538,73 +627,73 @@ frappe.ui.form.on("Project Master Item", {
 	},
 });
 
-frappe.ui.form.on("Material Request Plan Item", {
-	warehouse(frm, cdt, cdn) {
-		const row = locals[cdt][cdn];
-		if (row.warehouse && row.item_code && frm.doc.company) {
-			frappe.call({
-				method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_bin_details",
-				args: {
-					row: row,
-					company: frm.doc.company,
-					for_warehouse: row.warehouse,
-				},
-				callback: function (r) {
-					if (r.message) {
-						let { projected_qty, actual_qty } = r.message[0];
+// frappe.ui.form.on("Material Request Plan Item", {
+// 	warehouse(frm, cdt, cdn) {
+// 		const row = locals[cdt][cdn];
+// 		if (row.warehouse && row.item_code && frm.doc.company) {
+// 			frappe.call({
+// 				method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_bin_details",
+// 				args: {
+// 					row: row,
+// 					company: frm.doc.company,
+// 					for_warehouse: row.warehouse,
+// 				},
+// 				callback: function (r) {
+// 					if (r.message) {
+// 						let { projected_qty, actual_qty } = r.message[0];
 
-						frappe.model.set_value(cdt, cdn, {
-							projected_qty: projected_qty,
-							actual_qty: actual_qty,
-						});
-					}
-				},
-			});
-		}
-	},
+// 						frappe.model.set_value(cdt, cdn, {
+// 							projected_qty: projected_qty,
+// 							actual_qty: actual_qty,
+// 						});
+// 					}
+// 				},
+// 			});
+// 		}
+// 	},
 
-	material_request_type(frm, cdt, cdn) {
-		let row = locals[cdt][cdn];
+// 	material_request_type(frm, cdt, cdn) {
+// 		let row = locals[cdt][cdn];
 
-		if (row.from_warehouse && row.material_request_type !== "Material Transfer") {
-			frappe.model.set_value(cdt, cdn, "from_warehouse", "");
-		}
-	},
-});
+// 		if (row.from_warehouse && row.material_request_type !== "Material Transfer") {
+// 			frappe.model.set_value(cdt, cdn, "from_warehouse", "");
+// 		}
+// 	},
+// });
 
-frappe.ui.form.on("Production Plan Sales Order", {
-	sales_order(frm, cdt, cdn) {
-		let row = locals[cdt][cdn];
-		const sales_order = row.sales_order;
-		if (!sales_order) {
-			return;
-		}
+// frappe.ui.form.on("Production Plan Sales Order", {
+// 	sales_order(frm, cdt, cdn) {
+// 		let row = locals[cdt][cdn];
+// 		const sales_order = row.sales_order;
+// 		if (!sales_order) {
+// 			return;
+// 		}
 
-		if (row.sales_order) {
-			frm.call({
-				method: "validate_sales_orders",
-				doc: frm.doc,
-				args: {
-					sales_order: row.sales_order,
-				},
-				callback(r) {
-					frappe.call({
-						method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_so_details",
-						args: { sales_order },
-						callback(r) {
-							const { transaction_date, customer, grand_total } = r.message;
-							frappe.model.set_value(cdt, cdn, "sales_order_date", transaction_date);
-							frappe.model.set_value(cdt, cdn, "customer", customer);
-							frappe.model.set_value(cdt, cdn, "grand_total", grand_total);
-						},
-					});
-				},
-			});
-		}
-	},
-});
+// 		if (row.sales_order) {
+// 			frm.call({
+// 				method: "validate_sales_orders",
+// 				doc: frm.doc,
+// 				args: {
+// 					sales_order: row.sales_order,
+// 				},
+// 				callback(r) {
+// 					frappe.call({
+// 						method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_so_details",
+// 						args: { sales_order },
+// 						callback(r) {
+// 							const { transaction_date, customer, grand_total } = r.message;
+// 							frappe.model.set_value(cdt, cdn, "sales_order_date", transaction_date);
+// 							frappe.model.set_value(cdt, cdn, "customer", customer);
+// 							frappe.model.set_value(cdt, cdn, "grand_total", grand_total);
+// 						},
+// 					});
+// 				},
+// 			});
+// 		}
+// 	},
+// });
 
-frappe.ui.form.on("Production Plan Sub Assembly Item", {
+frappe.ui.form.on("Project Master Sub Assembly Item", {
 	fg_warehouse(frm, cdt, cdn) {
 		erpnext.utils.copy_value_in_all_rows(
 			frm.doc,

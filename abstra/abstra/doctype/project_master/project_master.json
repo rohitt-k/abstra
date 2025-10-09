@@ -13,13 +13,21 @@
   "sub_assembly_warehouse",
   "get_sub_assembly_items",
   "sub_assembly_items",
-  "add_nesting_details",
-  "nesting_item_details",
   "section_break_ntiv",
-  "nesting_number",
-  "total_weight_of_the_sheet",
+  "nesting_no",
+  "sheet_name",
+  "add_nesting_details",
   "column_break_mqqs",
-  "sheet_size"
+  "nesting_qty",
+  "sheet_weight",
+  "net_weight",
+  "section_break_lgdr",
+  "nesting_item_details",
+  "add_nesting_items",
+  "section_break_iqdr",
+  "nesting_header",
+  "section_break_vxtf",
+  "nesting_items"
  ],
  "fields": [
   {
@@ -80,35 +88,77 @@
    "fieldtype": "Section Break"
   },
   {
-   "fieldname": "nesting_number",
-   "fieldtype": "Data",
-   "label": "Nesting Number"
-  },
-  {
-   "fieldname": "total_weight_of_the_sheet",
-   "fieldtype": "Float",
-   "label": "Total Weight of the sheet"
-  },
-  {
    "fieldname": "column_break_mqqs",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "sheet_size",
-   "fieldtype": "Float",
-   "label": "Sheet Size"
   },
   {
    "fieldname": "add_nesting_details",
    "fieldtype": "Button",
    "label": "Add Nesting Details"
+  },
+  {
+   "fieldname": "nesting_no",
+   "fieldtype": "Data",
+   "label": "Nesting No"
+  },
+  {
+   "fieldname": "sheet_name",
+   "fieldtype": "Link",
+   "label": "Sheet Name",
+   "options": "Item"
+  },
+  {
+   "fieldname": "nesting_qty",
+   "fieldtype": "Int",
+   "label": "Nesting Qty"
+  },
+  {
+   "fetch_from": "sheet_name.weight_per_unit",
+   "fieldname": "sheet_weight",
+   "fieldtype": "Float",
+   "label": "Sheet Weight"
+  },
+  {
+   "fieldname": "net_weight",
+   "fieldtype": "Float",
+   "label": "Net Weight",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_lgdr",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "add_nesting_items",
+   "fieldtype": "Button",
+   "label": "Add Nesting Items"
+  },
+  {
+   "fieldname": "section_break_iqdr",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "nesting_header",
+   "fieldtype": "Table",
+   "label": "Nesting Header",
+   "options": "Project Master Nesting Header"
+  },
+  {
+   "fieldname": "section_break_vxtf",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "nesting_items",
+   "fieldtype": "Table",
+   "label": "Nesting Items",
+   "options": "Project Master Sub Assembly Details"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-10-07 10:44:33.582695",
- "modified_by": "abdul.shaikh@esoftech.com",
+ "modified": "2025-10-08 12:07:59.612852",
+ "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master",
  "owner": "Administrator",
