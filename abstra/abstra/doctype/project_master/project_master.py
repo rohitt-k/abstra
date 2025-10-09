@@ -1106,7 +1106,8 @@ class ProjectMaster(Document):
 				row.weight = 0
 			if row.net_qty and row.net_qty > 0:
 				if row.weight:
-					total_weight += row.weight
+					item_weight = row.qty * row.weight
+					total_weight += item_weight
 				items_to_add.append(row)
 
 		new_header = self.append("nesting_header", {
@@ -1132,6 +1133,7 @@ class ProjectMaster(Document):
 				"qty": item.qty,
 				"net_qty": item.net_qty,
 				"weight": item.weight,
+				"net_weight": item.net_weight,
 				"sheet_name": new_header.sheet_name,
 				"nesting_no": new_header.nesting_no,
 				"nesting_parent_ref": item.name,
