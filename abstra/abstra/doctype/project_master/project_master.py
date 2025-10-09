@@ -1106,7 +1106,7 @@ class ProjectMaster(Document):
 				row.weight = 0
 			if row.net_qty and row.net_qty > 0:
 				if row.weight:
-					item_weight = row.qty * row.weight
+					item_weight = round(row.qty * row.weight, 3)
 					total_weight += item_weight
 				items_to_add.append(row)
 
@@ -1115,25 +1115,25 @@ class ProjectMaster(Document):
 			"sheet_name": self.sheet_name,
 			"nesting_qty": self.nesting_qty,
 			"sheet_weight": self.sheet_weight,
-			"sub_assembly_weight": total_weight,
+			"sub_assembly_weight": round(total_weight, 3),
 		})
 
-		new_header.scrap_weight = (new_header.sheet_weight or 0) - (total_weight or 0)
-		new_header.net_sheet_weight = (new_header.nesting_qty or 0) * (new_header.sheet_weight or 0)
-		new_header.net_sub_assembly_weight = (new_header.nesting_qty or 0) * (total_weight or 0)
-		new_header.net_scrap_weight = (new_header.nesting_qty or 0) * (new_header.scrap_weight or 0)
+		new_header.scrap_weight = round((new_header.sheet_weight or 0) - (total_weight or 0), 3)
+		new_header.net_sheet_weight = round((new_header.nesting_qty or 0) * (new_header.sheet_weight or 0), 3)
+		new_header.net_sub_assembly_weight = round((new_header.nesting_qty or 0) * (total_weight or 0), 3)
+		new_header.net_scrap_weight = round((new_header.nesting_qty or 0) * (new_header.scrap_weight or 0), 3)
 
 		if new_header.sheet_weight:
-			new_header.scrap_percentage = (new_header.scrap_weight / new_header.sheet_weight) * 100
-			new_header.utilization_percentage = 100 - new_header.scrap_percentage
+			new_header.scrap_percentage = round((new_header.scrap_weight / new_header.sheet_weight) * 100, 3)
+			new_header.utilization_percentage = round(100 - new_header.scrap_percentage, 3)
 
 		for item in items_to_add:
 			new_item = self.append("nesting_items", {
 				"item": item.item_code,
 				"qty": item.qty,
 				"net_qty": item.net_qty,
-				"weight": item.weight,
-				"net_weight": item.net_weight,
+				"weight":  round(item.weight, 3),
+				"net_weight": round(item.net_weight, 3) if item.net_weight else 0,
 				"sheet_name": new_header.sheet_name,
 				"nesting_no": new_header.nesting_no,
 				"nesting_parent_ref": item.name,
@@ -1152,6 +1152,31 @@ class ProjectMaster(Document):
 		self.nesting_qty = 0
 		self.sheet_weight = 0
 		self.net_weight = 0
+
+		total_net_sheet_weight = 0
+		total_net_sub_assembly_weight = 0
+		total_net_scrap_weight = 0
+		total_scrap_percentage = 0
+		max_scrap = 0
+		max_scrap_nesting_no = ''
+
+		for row in self.nesting_header:
+			total_net_sheet_weight += row.net_sheet_weight or 0
+			total_net_sub_assembly_weight += row.net_sub_assembly_weight or 0
+			total_net_scrap_weight += row.net_scrap_weight or 0
+			total_scrap_percentage += row.scrap_percentage or 0
+
+			if (row.scrap_percentage or 0) > max_scrap:
+				max_scrap = row.scrap_percentage
+				max_scrap_nesting_no = row.nesting_no or '(no nesting)'
+
+		avg_scrap_percentage = (total_scrap_percentage / len(self.nesting_header)) if self.nesting_header else 0
+
+		self.total_sheet_weight = round(total_net_sheet_weight, 3)
+		self.total_utilized_weight = round(total_net_sub_assembly_weight, 3)
+		self.total_scrap_weight = round(total_net_scrap_weight, 3)
+		self.scrap_percentage_average = round(avg_scrap_percentage, 3)
+		self.highest_scrap_nesting_code = max_scrap_nesting_no
 
 @frappe.whitelist()
 def download_raw_materials(doc, warehouses=None):

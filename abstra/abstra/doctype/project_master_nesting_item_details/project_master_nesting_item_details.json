@@ -35,7 +35,8 @@
   {
    "fieldname": "net_weight",
    "fieldtype": "Float",
-   "label": "Net Weight"
+   "label": "Net Weight",
+   "precision": "3"
   },
   {
    "fieldname": "qty",
@@ -54,7 +55,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-10-08 11:53:21.287894",
+ "modified": "2025-10-09 17:14:23.380679",
  "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master Nesting Item Details",

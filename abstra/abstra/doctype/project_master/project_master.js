@@ -20,8 +20,14 @@ frappe.ui.form.on("Project Master Nesting Item Details", {
 	},
 	net_qty: function (frm, cdt, cdn) {
 		update_nesting_item_net_weight(frm, cdt, cdn);
-	}
+	},
+
+	nesting_item_details_remove: function (frm) {
+		toggle_add_nesting_button(frm);
+	},
+
 });
+frappe.ui.form.on("Project Master Nesting Header", {});
 
 function update_nesting_net_weight(frm) {
 	const net_weight = (frm.doc.nesting_qty || 0) * (frm.doc.sheet_weight || 0);
@@ -38,11 +44,47 @@ function update_nesting_item_net_weight(frm, cdt, cdn) {
 
 frappe.ui.form.on("Project Master", {
 	before_save(frm) {
-		// preserve temporary names on production plan item to re-link sub-assembly items
 		frm.doc.po_items.forEach((item) => {
 			item.temporary_name = item.name;
 		});
+
+		const pending_rows = [];
+
+		(frm.doc.nesting_item_details || []).forEach(row => {
+			if ((row.pending_qty || 0) > 0) {
+				pending_rows.push(
+					`Row ${row.idx}: ${row.item_code || '(no item)'} → Pending Qty: ${row.pending_qty}`
+				);
+			}
+		});
+
+		if (frm.confirmed_pending_qty) {
+			return;
+		}
+
+		if (pending_rows.length > 0) {
+			frappe.validated = false;
+
+			frappe.confirm(
+				__(
+					'The following rows still have pending quantities:<br><br>{0}<br><br><b>Total Pending Qty: {1}</b><br><br>Do you still want to continue saving?',
+					[pending_rows.join('<br>')]
+				),
+				() => {
+					frm.confirmed_pending_qty = true;
+					frappe.validated = true;
+					frm.save();
+				},
+				() => {
+					frappe.show_alert({
+						message: __("Save cancelled please clear the pending quantities."),
+						indicator: "orange"
+					});
+				}
+			);
+		}
 	},
+
 	add_nesting_items: function (frm) {
 		if (!(frm.doc.net_weight && frm.doc.nesting_no && frm.doc.sheet_name && frm.doc.nesting_qty && frm.doc.sheet_weight)) {
 			frappe.msgprint(__("Please fill all the Nesting Details"));
@@ -55,71 +97,11 @@ frappe.ui.form.on("Project Master", {
 			freeze: true,
 			doc: frm.doc,
 			callback: function () {
-				refresh_field("net_weight");
-				refresh_field("nesting_no");
-				refresh_field("sheet_name");
-				refresh_field("nesting_qty");
-				refresh_field("sheet_weight");
-				refresh_field("nesting_item_details");
-				refresh_field("nesting_header");
-				refresh_field("nesting_items");
+				frm.refresh()
 			},
 		});
-		// let total_weight = 0;
-		// let items_to_add = [];
+	},
 
-		// frm.doc.nesting_item_details.forEach(function (row) {
-		// 	if (row.net_qty > 0) {
-		// 		if (row.weight) {
-		// 			total_weight += row.weight;
-		// 		}
-
-		// 		items_to_add.push(row);
-		// 	}
-		// });
-
-		// const new_header_row = frm.add_child("nesting_header");
-
-		// new_header_row.nesting_no = frm.doc.nesting_no;
-		// new_header_row.sheet_name = frm.doc.sheet_name;
-		// new_header_row.nesting_qty = frm.doc.nesting_qty;
-		// new_header_row.sheet_weight = frm.doc.sheet_weight;
-		// new_header_row.sub_assembly_weight = total_weight;
-		// new_header_row.scrap_weight = new_header_row.sheet_weight - total_weight;
-
-		// new_header_row.net_sheet_weight = new_header_row.nesting_qty * new_header_row.sheet_weight;
-		// new_header_row.net_sub_assembly_weight = new_header_row.nesting_qty * total_weight;
-		// new_header_row.net_scrap_weight = new_header_row.nesting_qty * new_header_row.scrap_weight;
-
-		// new_header_row.scrap_percentage = (new_header_row.scrap_weight / new_header_row.sheet_weight) * 100;
-		// new_header_row.utilization_percentage = 100 - new_header_row.scrap_percentage;
-
-		// items_to_add.forEach(function (item) {
-		// 	const new_item_row = frm.add_child("nesting_items");
-
-		// 	new_item_row.item = item.item_code;
-		// 	new_item_row.qty = item.qty;
-		// 	new_item_row.net_qty = item.net_qty;
-		// 	new_item_row.weight = item.weight;
-
-		// 	new_item_row.sheet_name = new_header_row.sheet_name;
-		// 	new_item_row.nesting_no = new_header_row.nesting_no;
-		// 	new_item_row.nesting_parent_ref = item.name;
-		// 	new_item_row.nesting_header_ref = new_header_row.name;
-		// 	// new_item_row.parent_nesting_no = frm.doc.nesting_no;
-		// });
-
-		// // 4. Refresh the affected child tables on the form
-		// frm.refresh_field("nesting_header");
-		// frm.refresh_field("nesting_items");
-	},	// setup(frm) {
-	// 	frm.trigger("setup_queries");
-
-	// 	frm.custom_make_buttons = {
-	// 		"Work Order": "Work Order / Subcontract PO",
-	// 		"Material Request": "Material Request",
-	// 	};
-	// },
 	add_nesting_details: function (frm) {
 		frm.dirty();
 
@@ -129,6 +111,7 @@ frappe.ui.form.on("Project Master", {
 			doc: frm.doc,
 			callback: function () {
 				refresh_field("nesting_item_details");
+				toggle_add_nesting_button(frm);
 			},
 		});
 	},
@@ -195,6 +178,7 @@ frappe.ui.form.on("Project Master", {
 	},
 
 	refresh(frm) {
+		toggle_add_nesting_button(frm);
 
 		// if (frm.doc.docstatus === 1) {
 		// 	frm.trigger("show_progress");
@@ -626,6 +610,11 @@ frappe.ui.form.on("Project Master Item", {
 		}
 	},
 });
+
+function toggle_add_nesting_button(frm) {
+	const has_data = (frm.doc.nesting_item_details || []).length > 0;
+	frm.toggle_display('add_nesting_details', !has_data);
+}
 
 // frappe.ui.form.on("Material Request Plan Item", {
 // 	warehouse(frm, cdt, cdn) {

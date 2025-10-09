@@ -27,7 +27,14 @@
   "section_break_iqdr",
   "nesting_header",
   "section_break_vxtf",
-  "nesting_items"
+  "nesting_items",
+  "final_summary_section",
+  "total_sheet_weight",
+  "total_scrap_weight",
+  "scrap_percentage_average",
+  "column_break_ubei",
+  "total_utilized_weight",
+  "highest_scrap_nesting_code"
  ],
  "fields": [
   {
@@ -113,15 +120,17 @@
    "label": "Nesting Qty"
   },
   {
-   "fetch_from": "sheet_name.weight_per_unit",
+   "fetch_from": "sheet_name.custom_weight",
    "fieldname": "sheet_weight",
    "fieldtype": "Float",
-   "label": "Sheet Weight"
+   "label": "Sheet Weight",
+   "precision": "3"
   },
   {
    "fieldname": "net_weight",
    "fieldtype": "Float",
    "label": "Net Weight",
+   "precision": "3",
    "read_only": 1
   },
   {
@@ -141,7 +150,8 @@
    "fieldname": "nesting_header",
    "fieldtype": "Table",
    "label": "Nesting Header",
-   "options": "Project Master Nesting Header"
+   "options": "Project Master Nesting Header",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_vxtf",
@@ -151,13 +161,57 @@
    "fieldname": "nesting_items",
    "fieldtype": "Table",
    "label": "Nesting Items",
-   "options": "Project Master Sub Assembly Details"
+   "options": "Project Master Sub Assembly Details",
+   "read_only": 1
+  },
+  {
+   "fieldname": "final_summary_section",
+   "fieldtype": "Section Break",
+   "label": "Final Summary"
+  },
+  {
+   "fieldname": "total_sheet_weight",
+   "fieldtype": "Float",
+   "label": "Total Sheet Weight",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_scrap_weight",
+   "fieldtype": "Float",
+   "label": "Total Scrap Weight",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "scrap_percentage_average",
+   "fieldtype": "Percent",
+   "label": "Scrap Percentage Average",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ubei",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_utilized_weight",
+   "fieldtype": "Float",
+   "label": "Total Utilized Weight",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "highest_scrap_nesting_code",
+   "fieldtype": "Data",
+   "label": "Highest Scrap Nesting code",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-10-08 12:07:59.612852",
+ "modified": "2025-10-09 17:13:58.857411",
  "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master",
