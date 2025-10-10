@@ -6,6 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "production_item",
+  "revision",
+  "item_description",
   "item_name",
   "fg_warehouse",
   "parent_item_code",
@@ -54,7 +56,6 @@
    "columns": 2,
    "fieldname": "fg_warehouse",
    "fieldtype": "Link",
-   "in_list_view": 1,
    "label": "Target Warehouse",
    "options": "Warehouse"
   },
@@ -69,7 +70,6 @@
    "columns": 1,
    "fieldname": "schedule_date",
    "fieldtype": "Datetime",
-   "in_list_view": 1,
    "label": "Schedule Date"
   },
   {
@@ -102,7 +102,6 @@
    "default": "In House",
    "fieldname": "type_of_manufacturing",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "label": "Manufacturing Type",
    "options": "In House\nSubcontract\nMaterial Request"
   },
@@ -212,13 +211,29 @@
    "label": "Projected Qty",
    "no_copy": 1,
    "read_only": 1
+  },
+  {
+   "fetch_from": "production_item.custom_rev",
+   "fieldname": "revision",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Revision",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "production_item.description",
+   "fieldname": "item_description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Item Description",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-10-07 18:50:33.390595",
- "modified_by": "abdul.shaikh@esoftech.com",
+ "modified": "2025-10-10 12:21:18.827745",
+ "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master Sub Assembly Item",
  "owner": "Administrator",
