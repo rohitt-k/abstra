@@ -1109,7 +1109,7 @@ class ProjectMaster(Document):
 					item_weight = round(row.qty * row.weight, 3)
 					total_weight += item_weight
 				items_to_add.append(row)
-
+		
 		new_header = self.append("nesting_header", {
 			"nesting_no": self.nesting_no,
 			"sheet_name": self.sheet_name,
@@ -1127,6 +1127,9 @@ class ProjectMaster(Document):
 			new_header.scrap_percentage = round((new_header.scrap_weight / new_header.sheet_weight) * 100, 3)
 			new_header.utilization_percentage = round(100 - new_header.scrap_percentage, 3)
 
+		if round((new_header.nesting_qty or 0) * (new_header.sheet_weight or 0), 3)< round((new_header.nesting_qty or 0) * (total_weight or 0), 3):
+			frappe.throw(_("Total weight of items cannot be greater than total sheet weight"))
+			
 		for item in items_to_add:
 			new_item = self.append("nesting_items", {
 				"item": item.item_code,

@@ -1,6 +1,7 @@
 {
  "actions": [],
  "allow_rename": 1,
+ "autoname": "format:PROJ-{######}",
  "creation": "2025-10-03 10:42:58.648991",
  "doctype": "DocType",
  "engine": "InnoDB",
@@ -40,8 +41,10 @@
   {
    "fieldname": "project",
    "fieldtype": "Link",
+   "in_list_view": 1,
    "label": "Project",
-   "options": "Project"
+   "options": "Project",
+   "reqd": 1
   },
   {
    "fieldname": "get_sub_assembly_items",
@@ -69,8 +72,11 @@
   {
    "fieldname": "company",
    "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Company",
-   "options": "Company"
+   "options": "Company",
+   "reqd": 1
   },
   {
    "fieldname": "sub_assembly_items",
@@ -211,10 +217,11 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-10-09 17:13:58.857411",
+ "modified": "2025-10-15 12:03:15.006333",
  "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master",
+ "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
   {

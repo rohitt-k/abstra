@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 
 
 @frappe.whitelist()
@@ -32,3 +33,42 @@ def get_item_history(item_code):
     data = frappe.db.sql(query, {'item_code': item_code}, as_dict=True)
 
     return data
+
+@frappe.whitelist()
+def get_project_fg_items(project_master, project_qty=1):
+    """Fetch PO items from Project Master, calculate total_qty, and include BOM cost rate."""
+    try:
+        project_doc = frappe.get_doc("Project Master", project_master)
+
+        if not project_doc.po_items:
+            return {"success": False, "message": "No PO Items found in Project Master"}
+
+        items = []
+        project_qty = flt(project_qty)
+
+        for po_item in project_doc.po_items:
+            rate = 0
+
+            bom_creator = frappe.db.get_value("BOM", po_item.bom_no, "bom_creator")
+            if bom_creator:
+                rate = frappe.db.get_value("BOM Creator", bom_creator, "raw_material_cost") or 0
+
+            items.append({
+                "item_code": po_item.item_code,
+                "bom_no": po_item.bom_no,
+                "description": po_item.description,
+                "stock_uom": po_item.stock_uom  ,
+                "planned_qty": po_item.planned_qty,
+                "rate": flt(rate),
+                "total_qty": project_qty * flt(po_item.planned_qty),
+                "total_rate"   : flt(rate) * flt(project_qty * flt(po_item.planned_qty)),
+                "project_master": project_master,
+                "project_master_item_reference": po_item.name
+
+            })
+
+        return {"success": True, "items": items}
+
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "get_project_fg_items Error")
+        return {"success": False, "message": str(e)}
