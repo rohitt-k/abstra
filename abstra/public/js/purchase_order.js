@@ -1,8 +1,15 @@
 frappe.ui.form.on("Purchase Order Item", {
     custom_fetch_previous_price: function (frm, cdt, cdn) {
-        var row = frappe.get_doc(cdt, cdn);
-        console.log("Fetching history for Item Code:", row.item_code);
 
+        const row = frappe.get_doc(cdt, cdn);
+        if (!row.item_code) {
+            frappe.msgprint({
+                title: __("Error"),
+                message: __("Please select an item first."),
+                indicator: "red"
+            });
+            return;
+        }
         frappe.call({
             method: "abstra.api.get_item_history",
             args: {
