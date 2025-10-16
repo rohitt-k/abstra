@@ -55,15 +55,16 @@ def get_project_fg_items(project_master, project_qty=1):
 
             items.append({
                 "item_code": po_item.item_code,
+                "item_name": po_item.item_code,
                 "bom_no": po_item.bom_no,
                 "description": po_item.description,
-                "stock_uom": po_item.stock_uom  ,
-                "planned_qty": po_item.planned_qty,
+                "uom": po_item.stock_uom  ,
+                "custom_project_qty": po_item.planned_qty,
                 "rate": flt(rate),
-                "total_qty": project_qty * flt(po_item.planned_qty),
-                "total_rate"   : flt(rate) * flt(project_qty * flt(po_item.planned_qty)),
-                "project_master": project_master,
-                "project_master_item_reference": po_item.name
+                "qty": project_qty * flt(po_item.planned_qty),
+                "amount"   : flt(rate) * flt(project_qty * flt(po_item.planned_qty)),
+                "custom_project_master": project_master,
+                "custom_project_master_item_reference": po_item.name
 
             })
 

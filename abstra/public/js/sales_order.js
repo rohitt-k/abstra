@@ -15,13 +15,13 @@ frappe.ui.form.on("Sales Order", {
                 }
 
                 const items = r.message.items || [];
-                frm.clear_table("custom_project_fg_item");
+                frm.clear_table("items");
 
                 items.forEach((item) => {
-                    frm.add_child("custom_project_fg_item", item);
+                    frm.add_child("items", item);
                 });
 
-                frm.refresh_field("custom_project_fg_item");
+                frm.refresh_field("items");
 
                 frappe.show_alert({
                     message: __("FG Items populated from Project Master"),
@@ -31,13 +31,13 @@ frappe.ui.form.on("Sales Order", {
         });
     },
     custom_project_qty: function (frm) {
-        if (frm.doc.custom_project_master && frm.doc.custom_project_fg_item.length > 0) {
-            frm.doc.custom_project_fg_item.forEach(element => {
-                element.total_qty = frm.doc.custom_project_qty * element.planned_qty;
-                element.total_rate = element.rate * element.total_qty;
+        if (frm.doc.custom_project_master && frm.doc.items.length > 0) {
+            frm.doc.items.forEach(element => {
+                element.qty = frm.doc.custom_project_qty * element.custom_project_qty;
+                element.amount = element.rate * element.qty;
             });
         }
-        frm.refresh_field("custom_project_fg_item");
+        frm.refresh_field("items");
 
     }
 });
