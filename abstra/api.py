@@ -35,8 +35,7 @@ def get_item_history(item_code):
     return data
 
 @frappe.whitelist()
-def get_project_fg_items(project_master, project_qty=1):
-    """Fetch PO items from Project Master, calculate total_qty, and include BOM cost rate."""
+def get_project_fg_items(project_master, project_qty=1, delivery_date=None):
     try:
         project_doc = frappe.get_doc("Project Master", project_master)
 
@@ -56,11 +55,13 @@ def get_project_fg_items(project_master, project_qty=1):
             items.append({
                 "item_code": po_item.item_code,
                 "item_name": po_item.item_code,
+                "delivery_date": delivery_date,
                 "bom_no": po_item.bom_no,
                 "description": po_item.description,
                 "uom": po_item.stock_uom  ,
                 "custom_project_qty": po_item.planned_qty,
                 "rate": flt(rate),
+                "custom_costing_rate": flt(rate),
                 "qty": project_qty * flt(po_item.planned_qty),
                 "amount"   : flt(rate) * flt(project_qty * flt(po_item.planned_qty)),
                 "custom_project_master": project_master,
@@ -68,7 +69,7 @@ def get_project_fg_items(project_master, project_qty=1):
 
             })
 
-        return {"success": True, "items": items}
+        return {"success": True, "items": items, "project": project_doc.project}
 
     except Exception as e:
         frappe.log_error(frappe.get_traceback(), "get_project_fg_items Error")
