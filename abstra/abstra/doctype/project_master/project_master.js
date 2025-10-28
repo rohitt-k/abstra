@@ -43,6 +43,15 @@ function update_nesting_item_net_weight(frm, cdt, cdn) {
 }
 
 frappe.ui.form.on("Project Master", {
+	onload: function (frm) {
+		frappe.db.get_single_value("Stock Settings", "default_warehouse")
+			.then(r => {
+				if (r) {
+					frm.set_value("for_warehouse", r);
+				}
+			});
+	},
+
 	before_save(frm) {
 		frm.doc.po_items.forEach((item) => {
 			item.temporary_name = item.name;
@@ -160,21 +169,21 @@ frappe.ui.form.on("Project Master", {
 			} else frappe.msgprint(__("Please enter Item first"));
 		});
 
-		// frm.set_query("warehouse", "mr_items", (doc) => {
-		// 	return {
-		// 		filters: {
-		// 			company: doc.company,
-		// 		},
-		// 	};
-		// });
+		frm.set_query("warehouse", "mr_items", (doc) => {
+			return {
+				filters: {
+					company: doc.company,
+				},
+			};
+		});
 
-		// frm.set_query("warehouse", "po_items", (doc) => {
-		// 	return {
-		// 		filters: {
-		// 			company: doc.company,
-		// 		},
-		// 	};
-		// });
+		frm.set_query("warehouse", "po_items", (doc) => {
+			return {
+				filters: {
+					company: doc.company,
+				},
+			};
+		});
 	},
 
 	refresh(frm) {
@@ -422,6 +431,7 @@ frappe.ui.form.on("Project Master", {
 			freeze: true,
 			doc: frm.doc,
 			callback: function () {
+				frm.trigger("get_items_for_mr")
 				refresh_field("sub_assembly_items");
 			},
 		});
@@ -431,91 +441,103 @@ frappe.ui.form.on("Project Master", {
 		frm.toggle_reqd("for_warehouse", true);
 	},
 
-	// get_items_for_mr(frm) {
-	// 	if (!frm.doc.for_warehouse) {
-	// 		frm.trigger("toggle_for_warehouse");
-	// 		frappe.throw(__("Select the Warehouse"));
-	// 	}
+	get_items_for_mr(frm) {
+		if (!frm.doc.for_warehouse) {
+			frm.trigger("toggle_for_warehouse");
+			frappe.throw(__("Select the Warehouse"));
+		}
 
-	// 	frm.events.get_items_for_material_requests(frm, [
-	// 		{
-	// 			warehouse: frm.doc.for_warehouse,
-	// 		},
-	// 	]);
-	// },
+		frm.events.get_items_for_material_requests(frm, [
+			{
+				warehouse: frm.doc.for_warehouse,
+			},
+		]);
+	},
 
-	// transfer_materials(frm) {
-	// 	if (!frm.doc.for_warehouse) {
-	// 		frm.trigger("toggle_for_warehouse");
-	// 		frappe.throw(__("Select the Warehouse"));
-	// 	}
+	transfer_materials(frm) {
+		if (!frm.doc.for_warehouse) {
+			frm.trigger("toggle_for_warehouse");
+			frappe.throw(__("Select the Warehouse"));
+		}
 
-	// 	frm.set_value("consider_minimum_order_qty", 0);
+		frm.set_value("consider_minimum_order_qty", 0);
 
-	// 	if (frm.doc.ignore_existing_ordered_qty) {
-	// 		frm.events.get_items_for_material_requests(frm);
-	// 	} else {
-	// 		const title = __("Transfer Materials For Warehouse {0}", [frm.doc.for_warehouse]);
-	// 		var dialog = new frappe.ui.Dialog({
-	// 			title: title,
-	// 			fields: [
-	// 				{
-	// 					label: __("Transfer From Warehouses"),
-	// 					fieldtype: "Table MultiSelect",
-	// 					fieldname: "warehouses",
-	// 					options: "Production Plan Material Request Warehouse",
-	// 					get_query: function () {
-	// 						return {
-	// 							filters: {
-	// 								company: frm.doc.company,
-	// 							},
-	// 						};
-	// 					},
-	// 				},
-	// 				{
-	// 					label: __("For Warehouse"),
-	// 					fieldtype: "Link",
-	// 					fieldname: "target_warehouse",
-	// 					read_only: true,
-	// 					default: frm.doc.for_warehouse,
-	// 				},
-	// 			],
-	// 		});
+		if (frm.doc.ignore_existing_ordered_qty) {
+			frm.events.get_items_for_material_requests(frm);
+		} else {
+			const title = __("Transfer Materials For Warehouse {0}", [frm.doc.for_warehouse]);
+			var dialog = new frappe.ui.Dialog({
+				title: title,
+				fields: [
+					{
+						label: __("Transfer From Warehouses"),
+						fieldtype: "Table MultiSelect",
+						fieldname: "warehouses",
+						options: "Production Plan Material Request Warehouse",
+						get_query: function () {
+							return {
+								filters: {
+									company: frm.doc.company,
+								},
+							};
+						},
+					},
+					{
+						label: __("For Warehouse"),
+						fieldtype: "Link",
+						fieldname: "target_warehouse",
+						read_only: true,
+						default: frm.doc.for_warehouse,
+					},
+				],
+			});
 
-	// 		dialog.show();
+			dialog.show();
 
-	// 		dialog.set_primary_action(__("Get Items"), () => {
-	// 			let warehouses = dialog.get_values().warehouses;
-	// 			frm.events.get_items_for_material_requests(frm, warehouses);
-	// 			dialog.hide();
-	// 		});
-	// 	}
-	// },
+			dialog.set_primary_action(__("Get Items"), () => {
+				let warehouses = dialog.get_values().warehouses;
+				frm.events.get_items_for_material_requests(frm, warehouses);
+				dialog.hide();
+			});
+		}
+	},
 
-	// get_items_for_material_requests(frm, warehouses) {
-	// 	frappe.call({
-	// 		method: "erpnext.manufacturing.doctype.production_plan.production_plan.get_items_for_material_requests",
-	// 		freeze: true,
-	// 		args: {
-	// 			doc: frm.doc,
-	// 			warehouses: warehouses || [],
-	// 		},
-	// 		callback: function (r) {
-	// 			if (r.message) {
-	// 				frm.set_value("mr_items", []);
-	// 				r.message.forEach((row) => {
-	// 					let d = frm.add_child("mr_items");
-	// 					for (let field in row) {
-	// 						if (field !== "name") {
-	// 							d[field] = row[field];
-	// 						}
-	// 					}
-	// 				});
-	// 			}
-	// 			refresh_field("mr_items");
-	// 		},
-	// 	});
-	// },
+	get_items_for_material_requests(frm, warehouses) {
+		frappe.call({
+			method: "abstra.abstra.doctype.project_master.project_master.get_items_for_material_requests",
+			freeze: true,
+			args: {
+				doc: frm.doc,
+				warehouses: warehouses || [],
+			},
+			callback: function (r) {
+				if (r.message) {
+					frm.set_value("mr_items", []);
+					r.message.forEach((row) => {
+						let d = frm.add_child("mr_items");
+						for (let field in row) {
+							if (field !== "name") {
+								d[field] = row[field];
+							}
+						}
+					});
+				}
+
+				frm.dirty();
+				frappe.call({
+					method: "remove_add_sfa_raw_material",
+					freeze: true,
+					doc: frm.doc,
+				}).then((r) => {
+					frm.refresh_field("mr_items");
+					frm.refresh_field("sub_assembly_items");
+				});
+				frm.refresh_field("mr_items");
+				frm.refresh_field("sub_assembly_items");
+
+			},
+		});
+	},
 
 	// download_materials_required(frm) {
 	// 	const warehouses_data = [];
