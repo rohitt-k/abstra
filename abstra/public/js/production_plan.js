@@ -1,4 +1,3 @@
-
 frappe.ui.form.on('Production Plan', {
     onload: function (frm) {
         frm.set_query("custom_sales_order", () => {
@@ -10,7 +9,6 @@ frappe.ui.form.on('Production Plan', {
         });
     },
     refresh: function (frm) {
-        add_select_project_button_and_handlers(frm)
         if (frm.doc.custom_sales_order || frm.doc.custom_project_master) {
 
             const tables = [
@@ -23,12 +21,10 @@ frappe.ui.form.on('Production Plan', {
             ];
 
             tables.forEach(tbl => {
-                frm.refresh_field(tbl);
 
                 const grid = frm.fields_dict[tbl]?.grid;
                 if (!grid) return;
 
-                // Disable add/delete buttons and mark as read-only
                 grid.cannot_add_rows = true;
                 grid.cannot_delete_rows = true;
                 grid.df.read_only = 1;
@@ -36,12 +32,10 @@ frappe.ui.form.on('Production Plan', {
                 grid.wrapper.find(".grid-add-row, .grid-remove-rows").hide();
                 grid.only_sortable();
 
-                // Make all existing rows read-only
-                grid.grid_rows.forEach(row => {
-                    row.toggle_editable(false);
-                });
+                frm.refresh_field(tbl);
             });
         }
+        add_select_project_button_and_handlers(frm)
     },
 
     get_items_for_mr: async function (frm) {
