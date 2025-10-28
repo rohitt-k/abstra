@@ -1080,18 +1080,22 @@ class ProjectMaster(Document):
 		self.nesting_item_details = []
 
 		for item in self.sub_assembly_items:
-			if not item.bom_no:
-				frappe.throw(f"Row #{item.idx}: Please select BOM No in Sub Assembly Items")
+			custom_weight = 0
+			qty = 0
 
-			bom_item_name = frappe.db.get_value("BOM", item.bom_no, "bom_creator_item")
-			if bom_item_name:
-				custom_weight, qty = frappe.db.get_value("BOM Creator Item", bom_item_name ,("custom_blwt","qty"))
+			if item.bom_no:
+				bom_item_name = frappe.db.get_value("BOM", item.bom_no, "bom_creator_item")
+				if bom_item_name:
+					custom_weight, qty = frappe.db.get_value(
+						"BOM Creator Item", bom_item_name, ("custom_blwt", "qty")
+					)
 
 			self.append("nesting_item_details", {
 				"item_code": item.production_item,
 				"pending_qty": item.qty,
-				"weight": custom_weight / qty if custom_weight and qty else 0,
+				"weight": (custom_weight / qty) if custom_weight and qty else 0,
 			})
+
 
 	@frappe.whitelist()
 	def add_nesting_items(self):
@@ -1180,6 +1184,80 @@ class ProjectMaster(Document):
 		self.total_scrap_weight = round(total_net_scrap_weight, 3)
 		self.scrap_percentage_average = round(avg_scrap_percentage, 3)
 		self.highest_scrap_nesting_code = max_scrap_nesting_no
+
+	@frappe.whitelist()
+	def remove_add_sfa_raw_material(self):
+		mr_items = self.get("mr_items") or []
+		po_items = self.get("po_items") or []
+		sub_assembly_items = []
+		remaining_mr_items = []
+		for po_item in po_items:
+			bom_doc = get_bom_details(po_item.bom_no)
+			if not bom_doc:
+				continue
+			
+			for rmrow in mr_items:
+				matched_items = [
+					x for x in bom_doc.items
+					if x.item_code == rmrow.item_code and is_valid_sfa_item(x.custom_msf)
+				]
+				if matched_items:
+					sub_assembly_items.append({
+						"production_item": rmrow.item_code,
+						"item_name": rmrow.item_name,
+						"qty": flt(rmrow.required_bom_qty),
+						"type_of_manufacturing": "In House",
+						"parent_item_code": matched_items[0].fg_item,
+						"schedule_date": nowdate(),
+					})
+				else:
+					clean_row = rmrow.as_dict()
+					for key in ("name", "idx", "parent", "parentfield", "parenttype"):
+						clean_row.pop(key, None)
+					remaining_mr_items.append(clean_row)
+
+		self.set("mr_items", [])  
+		for idx, rm in enumerate(remaining_mr_items, start=1):
+			self.append("mr_items", rm)
+
+		self.extend("sub_assembly_items", sub_assembly_items)
+		
+		frappe.msgprint("Sub Assembly Items and MR Items updated successfully.")
+
+
+
+def get_bom_details(bom_item_code):
+    bom_creator_name = frappe.db.get_value("BOM", bom_item_code, "bom_creator")
+    if not bom_creator_name:
+        return None
+
+    try:
+        return frappe.get_doc("BOM Creator", bom_creator_name)
+    except frappe.DoesNotExistError:
+        return None
+
+def is_valid_sfa_item(operation_list):
+
+    if not operation_list:
+        return False
+
+    cache = frappe.cache()
+    valid_ops = cache.get_value("valid_sfa_operations")
+
+    if not valid_ops:
+        valid_ops = frappe.get_all(
+            "Operation",
+            filters={"custom_is_valid_for_sfa_item": 1},
+            pluck="name"
+        )
+        valid_ops = set(valid_ops)
+        cache.set_value("valid_sfa_operations", list(valid_ops))
+
+    ops = [op.strip() for op in operation_list.split(",") if op.strip()]
+    if not ops:
+        return False
+
+    return any(op in valid_ops for op in ops)
 
 @frappe.whitelist()
 def download_raw_materials(doc, warehouses=None):

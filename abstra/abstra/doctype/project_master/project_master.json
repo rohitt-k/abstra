@@ -15,6 +15,18 @@
   "sub_assembly_warehouse",
   "get_sub_assembly_items",
   "sub_assembly_items",
+  "section_break_sgyl",
+  "column_break_vjfk",
+  "include_non_stock_items",
+  "include_subcontracted_items",
+  "consider_minimum_order_qty",
+  "include_safety_stock",
+  "ignore_existing_ordered_qty",
+  "column_break_rznq",
+  "for_warehouse",
+  "get_items_for_mr",
+  "section_break_vokd",
+  "mr_items",
   "section_break_ntiv",
   "nesting_no",
   "sheet_name",
@@ -221,12 +233,82 @@
    "hidden": 1,
    "in_list_view": 1,
    "label": "Project Name"
+  },
+  {
+   "fieldname": "section_break_sgyl",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_rznq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_vjfk",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "include_non_stock_items",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Include Non Stock Items"
+  },
+  {
+   "default": "1",
+   "fieldname": "include_subcontracted_items",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Include Subcontracted Items"
+  },
+  {
+   "default": "0",
+   "fieldname": "consider_minimum_order_qty",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Consider Minimum Order Qty"
+  },
+  {
+   "fieldname": "for_warehouse",
+   "fieldtype": "Link",
+   "label": " Raw Materials Warehouse ",
+   "options": "Warehouse"
+  },
+  {
+   "default": "0",
+   "fieldname": "include_safety_stock",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Include Safety Stock in Required Qty Calculation"
+  },
+  {
+   "default": "0",
+   "description": "If enabled, the system will create material requests even if the stock exists in the 'Raw Materials Warehouse'.",
+   "fieldname": "ignore_existing_ordered_qty",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Ignore Available Stock"
+  },
+  {
+   "fieldname": "section_break_vokd",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "mr_items",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Raw Materials",
+   "options": "Project Master Raw Material"
+  },
+  {
+   "fieldname": "get_items_for_mr",
+   "fieldtype": "Button",
+   "label": "Get Hardware / BO for Purchase"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-10-23 13:15:44.174165",
+ "modified": "2025-10-28 13:11:30.189642",
  "modified_by": "Administrator",
  "module": "Abstra",
  "name": "Project Master",
