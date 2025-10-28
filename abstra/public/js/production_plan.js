@@ -330,6 +330,7 @@ function update_nesting_totals(frm) {
     if (!frm) return;
 
     let total_net_sheet_weight = 0;
+    let total_weight_of_sheet = 0;
     let total_net_sub_assembly_weight = 0;
     let total_net_scrap_weight = 0;
     let total_scrap_percentage = 0;
@@ -338,6 +339,7 @@ function update_nesting_totals(frm) {
 
     (frm.doc.custom__nesting_header || []).forEach(row => {
         total_net_sheet_weight += row.net_sheet_weight || 0;
+        total_weight_of_sheet += row.sheet_weight || 0;
         total_net_sub_assembly_weight += row.net_sub_assembly_weight || 0;
         total_net_scrap_weight += row.net_scrap_weight || 0;
         total_scrap_percentage += row.scrap_percentage || 0;
@@ -353,6 +355,7 @@ function update_nesting_totals(frm) {
         : 0;
 
     frappe.model.set_value(frm.doctype, frm.docname, "custom_total_sheet_weight", flt(total_net_sheet_weight, 3));
+    frappe.model.set_value(frm.doctype, frm.docname, "custom_total_weight_of_sheet", flt(total_weight_of_sheet, 3));
     frappe.model.set_value(frm.doctype, frm.docname, "custom_total_utilized_weight", flt(total_net_sub_assembly_weight, 3));
     frappe.model.set_value(frm.doctype, frm.docname, "custom_total_scrap_weight", flt(total_net_scrap_weight, 3));
     frappe.model.set_value(frm.doctype, frm.docname, "custom_scrap_percentage_average", flt(avg_scrap_percentage, 3));
@@ -360,6 +363,7 @@ function update_nesting_totals(frm) {
 
     frm.refresh_field([
         "custom_total_sheet_weight",
+        "custom_total_weight_of_sheet",
         "custom_total_utilized_weight",
         "custom_total_scrap_weight",
         "custom_scrap_percentage_average",

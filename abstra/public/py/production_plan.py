@@ -115,11 +115,13 @@ class ProductionPlanOverride(ProductionPlan):
 			total_net_sub_assembly_weight = 0
 			total_net_scrap_weight = 0
 			total_scrap_percentage = 0
+			total_weight_of_sheet = 0
 			max_scrap = 0
 			max_scrap_nesting_no = ''
 
 			for row in self.custom__nesting_header:
 				total_net_sheet_weight += row.net_sheet_weight or 0
+				total_weight_of_sheet += row.sheet_weight or 0
 				total_net_sub_assembly_weight += row.net_sub_assembly_weight or 0
 				total_net_scrap_weight += row.net_scrap_weight or 0
 				total_scrap_percentage += row.scrap_percentage or 0
@@ -131,6 +133,7 @@ class ProductionPlanOverride(ProductionPlan):
 			avg_scrap_percentage = (total_scrap_percentage / len(self.custom__nesting_header)) if self.custom__nesting_header else 0
 
 			self.custom_total_sheet_weight = round(total_net_sheet_weight, 3)
+			self.custom_total_weight_of_sheet = round(total_weight_of_sheet, 3)
 			self.custom_total_utilized_weight = round(total_net_sub_assembly_weight, 3)
 			self.custom_total_scrap_weight = round(total_net_scrap_weight, 3)
 			self.custom_scrap_percentage_average = round(avg_scrap_percentage, 3)
@@ -210,9 +213,11 @@ class ProductionPlanOverride(ProductionPlan):
 			total_scrap_percentage = 0
 			max_scrap = 0
 			max_scrap_nesting_no = ''
+			total_weight_of_sheet = 0
 
 			for row in self.custom__nesting_header:
 				total_net_sheet_weight += row.net_sheet_weight or 0
+				total_weight_of_sheet += row.sheet_weight or 0
 				total_net_sub_assembly_weight += row.net_sub_assembly_weight or 0
 				total_net_scrap_weight += row.net_scrap_weight or 0
 				total_scrap_percentage += row.scrap_percentage or 0
@@ -224,6 +229,7 @@ class ProductionPlanOverride(ProductionPlan):
 			avg_scrap_percentage = (total_scrap_percentage / len(self.custom__nesting_header)) if self.custom__nesting_header else 0
 
 			self.custom_total_sheet_weight = round(total_net_sheet_weight, 3)
+			self.custom_total_weight_of_sheet = round(total_weight_of_sheet, 3)
 			self.custom_total_utilized_weight = round(total_net_sub_assembly_weight, 3)
 			self.custom_total_scrap_weight = round(total_net_scrap_weight, 3)
 			self.custom_scrap_percentage_average = round(avg_scrap_percentage, 3)
