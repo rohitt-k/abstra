@@ -103,6 +103,10 @@ class ProductionPlanOverride(ProductionPlan):
 						nesting_qty_map[row.nesting_no] = total_nesting_qty
 
 				self.append(target_table, clean_row)
+		
+		for po in self.po_items:
+			po.custom_project_planned_qty = flt(po.planned_qty or 0)
+			po.planned_qty = flt(po.planned_qty or 0) * self.custom_project_qty
 
 		for row in self.custom__nesting_items:
 			if row.nesting_no and row.nesting_no in nesting_qty_map:
@@ -199,7 +203,11 @@ class ProductionPlanOverride(ProductionPlan):
 						nesting_qty_map[row.nesting_no] = total_nesting_qty
 
 				self.append(target_table, clean_row)
-
+		
+		for po in self.po_items:
+			po.custom_project_planned_qty = flt(po.planned_qty or 0)
+			po.planned_qty = flt(po.planned_qty or 0) * self.custom_project_qty
+			
 		for row in self.custom__nesting_items:
 			if row.nesting_no and row.nesting_no in nesting_qty_map:
 				total_qty = nesting_qty_map[row.nesting_no]

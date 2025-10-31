@@ -7,11 +7,11 @@ frappe.ui.form.on("Project Master Nesting Item Details", {
 		const row = locals[cdt][cdn];
 		if (row.qty) {
 			const net_qty = row.qty * frm.doc.nesting_qty
-			if (net_qty > row.pending_qty) {
-				frappe.msgprint(__("Net Qty cannot be greater than Pending Qty"));
-				frappe.model.set_value(cdt, cdn, "qty", 0);
-				frappe.model.set_value(cdt, cdn, "net_qty", 0);
-			}
+			// if (net_qty > row.pending_qty) {
+			// 	frappe.msgprint(__("Net Qty cannot be greater than Pending Qty"));
+			// 	frappe.model.set_value(cdt, cdn, "qty", 0);
+			// 	frappe.model.set_value(cdt, cdn, "net_qty", 0);
+			// }
 			frappe.model.set_value(cdt, cdn, "net_qty", row.qty * frm.doc.nesting_qty)
 		}
 	},

@@ -97,7 +97,7 @@ frappe.ui.form.on('Production Plan', {
         }
 
         const project_qty = frm.doc.custom_project_qty || 1;
-
+        update_po_table_quantities(frm, project_qty);
         update_nesting_and_items(frm, project_qty);
         update_nesting_totals(frm);
 
@@ -187,6 +187,7 @@ frappe.ui.form.on('Production Plan Project Master', {
 
         const project_qty = row.project_qty || 1;
 
+        update_po_table_quantities(frm, project_qty);
         update_nesting_and_items(frm, project_qty);
         update_nesting_totals(frm);
 
@@ -215,7 +216,7 @@ function validate_project_qty_not_exceed_pending(frm, cdt, cdn) {
     }
 
     if ((row.project_qty || 0) > (row.pending_qty || 0)) {
-        frm.model.set_value(cdt, cdn, "project_qty", row.pending_qty);
+        frappe.model.set_value(cdt, cdn, "project_qty", row.pending_qty);
         frappe.throw(
             `Project Qty (${row.project_qty}) cannot exceed Pending Qty (${row.pending_qty}).`
         );
@@ -326,6 +327,21 @@ function add_select_project_button_and_handlers(frm) {
         },
     );
 }
+
+
+function update_po_table_quantities(frm, project_qty) {
+    if (!frm || !project_qty) return;
+
+    (frm.doc.po_items || []).forEach(row => {
+        row.planned_qty = (row.custom_project_planned_qty || 0) * project_qty;
+        console.log(row.planned_qty);
+
+    });
+
+    frm.refresh_field("po_items");
+}
+
+
 
 function update_nesting_and_items(frm, project_qty) {
     if (!frm || !project_qty) return;

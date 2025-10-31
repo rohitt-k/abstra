@@ -65,7 +65,7 @@ frappe.ui.form.on("Sales Order Project Master", {
                     frm.add_child("items", {
                         ...item,
                         custom_project_master: row.project_master,
-                        custom_project_qty: (item.custom_project_qty * row.project_qty) || 1,
+                        qty: (item.custom_project_qty * row.project_qty) || 1,
                         custom_sales_order_project_master_reference: row.idx
                     });
                 });
@@ -101,7 +101,6 @@ frappe.ui.form.on("Sales Order Project Master", {
             if (item.custom_project_master === row.project_master) {
                 item.qty = (item.custom_project_qty || 1) * (row.project_qty || 1);
                 item.amount = item.rate * item.qty;
-                item.custom_project_qty = row.project_qty;
             }
         });
 

@@ -1089,12 +1089,12 @@ class ProjectMaster(Document):
 					custom_weight, qty = frappe.db.get_value(
 						"BOM Creator Item", bom_item_name, ("custom_blwt", "qty")
 					)
-
-			self.append("nesting_item_details", {
-				"item_code": item.production_item,
-				"pending_qty": item.qty,
-				"weight": (custom_weight / qty) if custom_weight and qty else 0,
-			})
+					if custom_weight and custom_weight != 0 and qty:
+						self.append("nesting_item_details", {
+							"item_code": item.production_item,
+							"pending_qty": item.qty,
+							"weight": (custom_weight / qty) if custom_weight and qty else 0,
+						})
 
 
 	@frappe.whitelist()
@@ -1149,7 +1149,10 @@ class ProjectMaster(Document):
 
 			for parent in self.nesting_item_details:
 				if parent.name == new_item.nesting_parent_ref:
-					parent.pending_qty = (parent.pending_qty or 0) - (new_item.net_qty or 0)
+					effective_used = min(parent.pending_qty, new_item.net_qty)
+					surplus_qty = max(0, item.net_qty - item.pending_qty)
+					new_item.surplus_qty = surplus_qty
+					parent.pending_qty = max(0, parent.pending_qty - effective_used)
 					parent.qty = 0
 					parent.net_qty = 0
 					break
