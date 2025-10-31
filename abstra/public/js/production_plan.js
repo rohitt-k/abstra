@@ -93,7 +93,6 @@ frappe.ui.form.on('Production Plan', {
                 indicator: "red",
             });
             frm.set_value("custom_project_qty", 1);
-            // frappe.model.set_value(frm.doctype, frm.docname, "custom_project_qty", 1);
             return;
         }
 
@@ -131,14 +130,43 @@ frappe.ui.form.on('Production Plan', {
     },
 
     custom_get_from_project_master: function (frm) {
+        const fields_to_clear = [
+            "po_items",
+            "custom_project_master",
+            "custom_sales_order",
+            "custom_selected_project",
+            "custom_project_master_of_sales_order",
+            "sub_assembly_items",
+            "mr_items",
+            "custom__nesting_item_details",
+            "custom__nesting_header",
+            "custom__nesting_items"
+        ];
+
+        // Check if any field has data
+        const has_data = fields_to_clear.some(fieldname => {
+            const value = frm.doc[fieldname];
+            // For child tables: check if they have rows
+            if (Array.isArray(value) && value.length > 0) return true;
+            // For link or data fields: check if not empty
+            if (value && typeof value === "string" && value.trim() !== "") return true;
+            return false;
+        });
+
+        // Handle field read-only toggle
         if (frm.doc.custom_get_from_project_master) {
             frm.set_value("get_items_from", "");
             frm.set_df_property("get_items_from", "read_only", 1);
         } else {
             frm.set_df_property("get_items_from", "read_only", 0);
         }
-        confirmation_dialog_clear_data(frm)
+
+        // Only prompt confirmation if any of those fields have data
+        if (has_data) {
+            confirmation_dialog_clear_data(frm);
+        }
     }
+
 
 })
 
