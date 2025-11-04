@@ -1,6 +1,6 @@
 import frappe
 from erpnext.manufacturing.doctype.bom.bom import get_bom_items_as_dict
-from frappe.utils import nowdate, flt
+from frappe.utils import cint, nowdate, flt,add_days
 
 def on_submit(doc, method=None):
     frappe.enqueue(
@@ -139,13 +139,17 @@ def create_purchase_orders(doc):
         )
 
     for supplier, items in supplier_items.items():
+        supplier_doc = frappe.get_cached_doc("Supplier", supplier)
+        required_days = cint(supplier_doc.get("custom_required_days") or 0)
+
+        schedule_date = add_days(nowdate(), required_days)
         po = frappe.get_doc(
             {
                 "doctype": "Purchase Order",
                 "supplier": supplier,
                 "transaction_date": nowdate(),
                 "company": doc.company,
-                "schedule_date": doc.delivery_date or nowdate(),
+                "schedule_date": schedule_date,
                 "set_warehouse": warehouse,
                 "items": [],
                 "sales_order": doc.name,  
@@ -158,14 +162,118 @@ def create_purchase_orders(doc):
                     "item_code": it["item_code"],
                     "qty": it["qty"],
                     "rate": it["rate"],
-                    "schedule_date": doc.delivery_date or nowdate(),
+                    "schedule_date": schedule_date,
                     "warehouse": warehouse,
                     "sales_order": doc.name,
                 },
             )
         po.insert(ignore_permissions=True)
-        # po.submit()  # Uncommented: Submit to make active
+
+        if supplier_doc.custom_auto_submit_purchase_order:
+            po.submit()
+
+        if supplier_doc.custom_auto_generate_mail:
+            send_po_email(po, supplier_doc)
     frappe.db.commit()  
 
     field_value = ", ".join(sorted(set(no_supplier_items))) if no_supplier_items else ""
     doc.db_set("custom_purchase_order_record", field_value, update_modified=False)
+
+def send_po_email(po, supplier_doc):
+    """Send PO email using Email Template or fallback HTML. Better email lookup."""
+    try:
+        # 1. Try Supplier's direct email
+        email = supplier_doc.email_id
+        if not email:
+            # 2. Search ALL linked Contacts
+            contacts = frappe.get_all("Contact Email", {
+                "parenttype": "Supplier",
+                "parent": supplier_doc.name,
+                "email_id": ["!=", ""]
+            }, "email_id", limit=1)
+            if contacts:
+                email = contacts[0].email_id
+
+        if not email:
+            error_msg = f"No email found for Supplier {supplier_doc.name}. Set 'email_id' on Supplier or link a Contact with email."
+            frappe.log_error(error_msg, "PO Email: No Email Found")
+            frappe.throw(error_msg, title="Email Not Found")  # Changed to throw for visibility
+
+        # 3. Generate PDF
+        # pdf_data = frappe.get_print("Purchase Order", po.name, as_pdf=True)
+
+        # 4. Subject
+        subject = f"Purchase Order {po.name} from {po.company}"
+
+        # 5. Use Email Template if exists
+        template_name = "Purchase Order"
+        # if frappe.db.exists("Email Template", template_name):
+        #     frappe.sendmail(
+        #         recipients=email,
+        #         subject=subject,
+        #         template=template_name,
+        #         args={
+        #             "doc": po.as_dict(),
+        #             "supplier": supplier_doc.as_dict()
+        #         },
+        #         # attachments=[{
+        #         #     'fname': f'PO_{po.name}.pdf',
+        #         #     'fcontent': pdf_data
+        #         # }],
+        #         reference_doctype="Purchase Order",
+        #         reference_name=po.name
+        #     )
+        if True:
+            # Fallback HTML (your original)
+            items_html = ""
+            for item in po.items:
+                items_html += f"""
+                <tr>
+                    <td>{item.item_code}</td>
+                    <td>{item.item_name or ''}</td>
+                    <td>{item.qty}</td>
+                    <td>{item.uom}</td>
+                    <td>{frappe.utils.fmt_money(item.rate)}</td>
+                    <td>{frappe.utils.fmt_money(item.amount)}</td>
+                </tr>
+                """
+
+            message = f"""
+            <p>Dear {supplier_doc.supplier_name},</p>
+            <p>Please find attached Purchase Order <strong>{po.name}</strong>.</p>
+            <h3>Items:</h3>
+            <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse; width: 100%;">
+                <tr style="background-color: #f0f0f0;">
+                    <th>Item</th><th>Description</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Amount</th>
+                </tr>
+                {items_html}
+                <tr>
+                    <td colspan="5" style="text-align: right;"><strong>Total:</strong></td>
+                    <td><strong>{frappe.utils.fmt_money(po.rounded_total or po.total)}</strong></td>
+                </tr>
+            </table>
+            <p>Delivery: {po.schedule_date} | Warehouse: {po.set_warehouse}</p>
+            <p>View: <a href="{frappe.utils.get_url(po.get_url())}">Online Link</a></p>
+            <p>Thank you,<br>{po.company}</p>
+            """
+
+            frappe.sendmail(
+                recipients=email,
+                subject=subject,
+                message=message,
+                # attachments=[{
+                #     'fname': f'PO_{po.name}.pdf',
+                #     'fcontent': pdf_data
+                # }],
+                reference_doctype="Purchase Order",
+                reference_name=po.name
+            )
+
+        frappe.msgprint(f"Email sent successfully to {email} for PO {po.name}", indicator="green")
+
+    except frappe.ValidationError as ve:
+        frappe.throw(ve)
+    except Exception as e:
+        error_msg = f"Failed to send PO email for {po.name} to {email or 'unknown'}: {str(e)}"
+        frappe.log_error(error_msg, "PO Email Send Failed")
+        frappe.msgprint(error_msg, indicator="red", title="Email Send Failed")

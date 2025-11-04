@@ -24,11 +24,26 @@ class ProductionPlanOverride(ProductionPlan):
 
 	@frappe.whitelist()
 	def remove_add_sfa_raw_material(self):
+
 		mr_items = self.get("mr_items") or []
 		po_items = self.get("po_items") or []
-
 		sub_assembly_items = []
 		remaining_mr_items = []
+
+		sales_order = self.custom_sales_order
+		linked_po_items_map = {}
+
+		if sales_order:
+			po_item_rows = frappe.get_all(
+				"Purchase Order Item",
+				filters={"sales_order": sales_order,"docstatus": 1}, 
+				fields=["item_code", "qty", "parent"]
+			)
+
+			for poi in po_item_rows:
+				linked_po_items_map[poi.item_code] = (
+					linked_po_items_map.get(poi.item_code, 0) + flt(poi.qty)
+				)
 
 		for po_item in po_items:
 			bom_doc = get_bom_details(po_item.bom_no)
@@ -40,6 +55,10 @@ class ProductionPlanOverride(ProductionPlan):
 					x for x in bom_doc.items
 					if x.item_code == rmrow.item_code and is_valid_sfa_item(x.custom_msf)
 				]
+
+				ordered_qty = linked_po_items_map.get(rmrow.item_code, 0)
+				rmrow.ordered_qty = ordered_qty
+				rmrow.quantity = max((rmrow.quantity - ordered_qty),0)
 
 				if matched_items:
 					sub_assembly_items.append({
@@ -54,9 +73,11 @@ class ProductionPlanOverride(ProductionPlan):
 					clean_row = rmrow.as_dict()
 					for key in ("name", "idx", "parent", "parentfield", "parenttype"):
 						clean_row.pop(key, None)
+					clean_row["ordered_qty"] = ordered_qty
 					remaining_mr_items.append(clean_row)
-		self.set("mr_items", [])  
-		for idx, rm in enumerate(remaining_mr_items, start=1):
+
+		self.set("mr_items", [])
+		for rm in remaining_mr_items:
 			self.append("mr_items", rm)
 
 		self.extend("sub_assembly_items", sub_assembly_items)
@@ -69,7 +90,7 @@ class ProductionPlanOverride(ProductionPlan):
 			frappe.throw("Please select a Project Master first.")
 
 		project_doc = frappe.get_doc("Project Master", self.custom_project_master)
-
+		self.for_warehouse = project_doc.for_warehouse
 	
 		table_mapping = {
 			"po_items": "po_items",
@@ -167,6 +188,7 @@ class ProductionPlanOverride(ProductionPlan):
 		project_qty = selected_row.project_qty or 1
 
 		project_doc = frappe.get_doc("Project Master", project_master)
+		self.set("for_warehouse", project_doc.for_warehouse)
 
 		table_mapping = {
 			"po_items": "po_items",
