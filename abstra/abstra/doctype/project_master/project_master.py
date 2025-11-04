@@ -1074,27 +1074,134 @@ class ProjectMaster(Document):
 		)
 		all_work_orders_completed = all(s == "Completed" for s in wo_status)
 		return all_work_orders_completed
-
+	
 	@frappe.whitelist()
 	def get_nesting_details_item(self):
 		self.nesting_item_details = []
 
+		def find_bom(item_code, parent_item_code=None, checked_pairs=None):
+			if checked_pairs is None:
+				checked_pairs = set()
+			if not item_code:
+				return None
+
+			current_pair = (item_code, parent_item_code)
+			if current_pair in checked_pairs:
+				return None  
+			checked_pairs.add(current_pair)
+
+			row_bom = next(
+				(row.bom_no for row in self.sub_assembly_items if row.production_item == item_code and row.bom_no),
+				None
+			)
+			if row_bom:
+				return row_bom
+
+			# 2️⃣ Find parent item of this item in the same table
+			parent_item_code_next = next(
+				(row.parent_item_code for row in self.sub_assembly_items if row.production_item == item_code),
+				None
+			)
+
+			# 3️⃣ If a parent exists, recurse upward
+			if parent_item_code_next:
+				return find_bom(parent_item_code_next, parent_item_code_next, checked_pairs)
+
+			# 4️⃣ As a last fallback (no row found), query DB
+			bom_no = frappe.db.get_value("BOM", {"item": item_code, "is_active": 1}, "name")
+			return bom_no
+
+		# ---- Main Loop ----
 		for item in self.sub_assembly_items:
 			custom_weight = 0
 			qty = 0
 
-			if item.bom_no:
-				bom_item_name = frappe.db.get_value("BOM", item.bom_no, "bom_creator_item")
-				if bom_item_name:
-					custom_weight, qty = frappe.db.get_value(
-						"BOM Creator Item", bom_item_name, ("custom_blwt", "qty")
-					)
-					if custom_weight and custom_weight != 0 and qty:
-						self.append("nesting_item_details", {
+			bom_no = item.bom_no or find_bom(item.production_item, item.parent_item_code)
+
+			if bom_no:
+				bom_creator = frappe.db.get_value("BOM", bom_no, "bom_creator")
+				if bom_creator:
+					row = frappe.db.get_value(
+						"BOM Creator Item",
+						{
+							"parent": bom_creator,
 							"item_code": item.production_item,
-							"pending_qty": item.qty,
-							"weight": (custom_weight / qty) if custom_weight and qty else 0,
-						})
+							"fg_item": item.parent_item_code,
+						},
+						["custom_blwt", "qty"],
+						as_dict=True
+					)
+					if row:
+						custom_weight = row.custom_blwt or 0
+						qty = row.qty or 0
+
+			if custom_weight and qty:
+				self.append("nesting_item_details", {
+					"item_code": item.production_item,
+					"pending_qty": item.qty,
+					"weight": (custom_weight / qty) if qty else 0,
+				})
+
+	# @frappe.whitelist()
+	# def get_nesting_details_item(self):
+	# 	self.nesting_item_details = []
+
+	# 	def find_bom(item_code, checked_items=None):
+	# 		"""Recursively find a BOM for an item by checking its parent_item_code chain in sub_assembly_items."""
+	# 		if checked_items is None:
+	# 			checked_items = set()
+	# 		if not item_code or item_code in checked_items:
+	# 			return None  # avoid infinite loop
+
+	# 		checked_items.add(item_code)
+
+	# 		# Try to find a direct BOM for this item
+	# 		bom_no = frappe.db.get_value("BOM", {"item": item_code, "is_active": 1}, "name")
+	# 		if bom_no:
+	# 			return bom_no
+
+	# 		# Find the parent_item_code from the sub_assembly_items table of this doc
+	# 		parent_item_code = next(
+	# 			(row.parent_item_code for row in self.sub_assembly_items if row.production_item == item_code),
+	# 			None
+	# 		)
+
+	# 		if parent_item_code:
+	# 			return find_bom(parent_item_code, checked_items)
+
+	# 		return None
+
+	# 	# ---- Main Loop ----
+	# 	for item in self.sub_assembly_items:
+	# 		custom_weight = 0
+	# 		qty = 0
+
+	# 		bom_no = item.bom_no or find_bom(item.production_item)
+
+	# 		if bom_no:
+	# 			bom_creator = frappe.db.get_value("BOM", bom_no, "bom_creator")
+	# 			if bom_creator:
+	# 				# Find matching row in BOM Creator Item
+	# 				row = frappe.db.get_value(
+	# 					"BOM Creator Item",
+	# 					{
+	# 						"parent": bom_creator,
+	# 						"item_code": item.production_item,
+	# 						"fg_item": item.parent_item_code,  # match subassembly’s parent_item_code to creator’s fg_item
+	# 					},
+	# 					["custom_blwt", "qty"],
+	# 					as_dict=True
+	# 				)
+	# 				if row:
+	# 					custom_weight = row.custom_blwt or 0
+	# 					qty = row.qty or 0
+
+	# 		if custom_weight and qty:
+	# 			self.append("nesting_item_details", {
+	# 				"item_code": item.production_item,
+	# 				"pending_qty": item.qty,
+	# 				"weight": (custom_weight / qty) if qty else 0,
+	# 			})
 
 
 	@frappe.whitelist()
@@ -1226,8 +1333,6 @@ class ProjectMaster(Document):
 		self.extend("sub_assembly_items", sub_assembly_items)
 		
 		frappe.msgprint("Sub Assembly Items and MR Items updated successfully.")
-
-
 
 def get_bom_details(bom_item_code):
     bom_creator_name = frappe.db.get_value("BOM", bom_item_code, "bom_creator")
