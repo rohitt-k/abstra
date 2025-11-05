@@ -143,7 +143,7 @@ override_doctype_class = {
 
 doc_events = {
 	"Sales Order" : {
-		"before_save": "abstra.overrides.sales_order.on_submit",
+		"on_submit": "abstra.overrides.sales_order.on_submit",
 	},
     "Production Plan" : {
 		"on_submit": "abstra.overrides.production_plan.on_submit",

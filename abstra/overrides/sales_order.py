@@ -1,6 +1,7 @@
 import frappe
 from erpnext.manufacturing.doctype.bom.bom import get_bom_items_as_dict
-from frappe.utils import cint, nowdate, flt,add_days
+from frappe.utils import cint, nowdate, flt, add_days
+from frappe.email.doctype.email_template.email_template import get_email_template
 
 def on_submit(doc, method=None):
     frappe.enqueue(
@@ -105,7 +106,6 @@ def create_purchase_orders(doc):
             best_rate = flt(po_data[0].lowest_rate)
             best_date = po_data[0].latest_date
         else:
-            # Fallback: No last 10? Check any historical min rate across suppliers
             fallback_data = frappe.db.sql(
                 """
                 SELECT po.supplier, MIN(poi.rate) AS min_rate
@@ -182,10 +182,8 @@ def create_purchase_orders(doc):
 def send_po_email(po, supplier_doc):
     """Send PO email using Email Template or fallback HTML. Better email lookup."""
     try:
-        # 1. Try Supplier's direct email
         email = supplier_doc.email_id
         if not email:
-            # 2. Search ALL linked Contacts
             contacts = frappe.get_all("Contact Email", {
                 "parenttype": "Supplier",
                 "parent": supplier_doc.name,
@@ -197,34 +195,35 @@ def send_po_email(po, supplier_doc):
         if not email:
             error_msg = f"No email found for Supplier {supplier_doc.name}. Set 'email_id' on Supplier or link a Contact with email."
             frappe.log_error(error_msg, "PO Email: No Email Found")
-            frappe.throw(error_msg, title="Email Not Found")  # Changed to throw for visibility
+            frappe.throw(error_msg, title="Email Not Found")  
 
-        # 3. Generate PDF
-        # pdf_data = frappe.get_print("Purchase Order", po.name, as_pdf=True)
-
-        # 4. Subject
         subject = f"Purchase Order {po.name} from {po.company}"
 
-        # 5. Use Email Template if exists
+        attachments = [
+					{
+						"doctype": "Purchase Order",
+						"name": po.name,
+						"print_format": "Purchase Order Chapparia",
+						"print_format_attachment": 1,
+					}
+        ]
+
         template_name = "Purchase Order"
-        # if frappe.db.exists("Email Template", template_name):
-        #     frappe.sendmail(
-        #         recipients=email,
-        #         subject=subject,
-        #         template=template_name,
-        #         args={
-        #             "doc": po.as_dict(),
-        #             "supplier": supplier_doc.as_dict()
-        #         },
-        #         # attachments=[{
-        #         #     'fname': f'PO_{po.name}.pdf',
-        #         #     'fcontent': pdf_data
-        #         # }],
-        #         reference_doctype="Purchase Order",
-        #         reference_name=po.name
-        #     )
-        if True:
-            # Fallback HTML (your original)
+       
+        if frappe.db.exists("Email Template", template_name):
+            rendered = get_email_template(template_name, po.as_dict())
+            frappe.sendmail(
+                recipients=email,
+                subject=rendered.get("subject"),
+                message=rendered.get("message"),
+                attachments=attachments,
+                reference_doctype="Purchase Order",
+                reference_name=po.name,
+                now=True,
+                retry=3,
+                add_unsubscribe_link=False
+            )
+        else:
             items_html = ""
             for item in po.items:
                 items_html += f"""
@@ -232,9 +231,6 @@ def send_po_email(po, supplier_doc):
                     <td>{item.item_code}</td>
                     <td>{item.item_name or ''}</td>
                     <td>{item.qty}</td>
-                    <td>{item.uom}</td>
-                    <td>{frappe.utils.fmt_money(item.rate)}</td>
-                    <td>{frappe.utils.fmt_money(item.amount)}</td>
                 </tr>
                 """
 
@@ -244,30 +240,26 @@ def send_po_email(po, supplier_doc):
             <h3>Items:</h3>
             <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse; width: 100%;">
                 <tr style="background-color: #f0f0f0;">
-                    <th>Item</th><th>Description</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Amount</th>
+                    <th>Item</th><th>Description</th><th>Qty</th>
                 </tr>
                 {items_html}
-                <tr>
-                    <td colspan="5" style="text-align: right;"><strong>Total:</strong></td>
-                    <td><strong>{frappe.utils.fmt_money(po.rounded_total or po.total)}</strong></td>
-                </tr>
             </table>
-            <p>Delivery: {po.schedule_date} | Warehouse: {po.set_warehouse}</p>
+            <p>Kindly deliver the above items <strong>by {po.schedule_date}</strong></p>
             <p>View: <a href="{frappe.utils.get_url(po.get_url())}">Online Link</a></p>
             <p>Thank you,<br>{po.company}</p>
             """
 
             frappe.sendmail(
-                recipients=email,
-                subject=subject,
-                message=message,
-                # attachments=[{
-                #     'fname': f'PO_{po.name}.pdf',
-                #     'fcontent': pdf_data
-                # }],
-                reference_doctype="Purchase Order",
-                reference_name=po.name
-            )
+					recipients=[email],
+					subject=subject,
+					message=message,
+					attachments=attachments,
+					reference_doctype="Purchase Order",
+					reference_name=po.name,
+					now=True,
+                    retry=3,
+                    add_unsubscribe_link=False
+				)
 
         frappe.msgprint(f"Email sent successfully to {email} for PO {po.name}", indicator="green")
 
